@@ -11,7 +11,8 @@ Working name: **Science, Played** (repo github.com/kendyl93/science-played, publ
   - one sentence on why it happens.
   After the first time, a repeat only shows a small chip. The thermometer marks the thresholds.
 - **Controls:** heating and cooling never run at the same time. Turning one on switches the other off, visibly.
-- **Tech:** Three.js (React Three Fiber in the real build), running in the browser, so it works on a MacBook and on an iPhone as a link.
+- **Tech (2026-12-21):** one React app in TypeScript, using React Three Fiber and Vite. The map, the planet view and the missions are screens of that one app, so the camera can fly between them without a reload. Mission code lives in `src/missions/`. Hash routes such as `#/matter/1`, because GitHub Pages cannot serve clean app links. It runs in the browser on a MacBook and on an iPhone.
+- **Hosting:** GitHub Pages, deployed by a GitHub Action on every push to `main`. URL: kendyl93.github.io/science-played.
 - **Look:** a detailed, atmospheric micro-world (approved 2026-12-21; it replaced the toy diorama, which the user rejected). Reference build: `lab/look-glow.html`. Slopwater (games.tslop.org/slopwater) is the quality bar.
   - **The rendering approach stays the same in every mission:**
     - Rocks and terrain that look truly 3D.
@@ -23,16 +24,35 @@ Working name: **Science, Played** (repo github.com/kendyl93/science-played, publ
   - Gameplay readability stays: the book's state colours, labels, zoom bubbles and sound.
 - **Tardi's model:** translucent and segmented, with 8 clawed legs and glowing cells inside, built in code (in `lab/look-glow.html`). A text-to-3D tool (Meshy or Tripo) stays an option.
 - **Camera:** side view (2.5D cutaway), rendered in 3D.
-- **Map:** a zoom map ordered by scale (galaxy → planet → human → molecule → atom → quark).
-- **Heroes:** each chapter (Matter, Planet, Machines…) gets its own hero, chosen because its real traits fit that chapter's science. Matter = **Tardi the tardigrade** (survives extremes, curls into a "tun", tuns drift on wind).
+- **Chapters (provisional, can change once missions are built):** the book's 5 sections: Matter, Energy and Forces, Life, Space, Earth. Each mission packs several of the book's lessons, the way Tardi's crossing packs Solids, Liquids, Gases, Strange states and Transforming matter. Which lessons go into which mission is decided one mission at a time, not up front. Terms are in [GLOSSARY.md](GLOSSARY.md).
+- **Heroes:** each chapter gets its own hero, chosen because its real traits fit that chapter's science. Matter = **Tardi the tardigrade** (survives extremes, curls into a "tun", tuns drift on wind). The other 4 heroes are still open.
+- **Menu = the map (replaces the scale-zoom map):**
+  - The game opens straight onto a universe map of 5 chapter planets, with the game title over it until the first tap.
+  - Built in Three.js with the mission look (glowing 3D planets, depth layers, motes, bloom, grain). Each planet is tinted in its book colour: Matter teal, Energy and Forces red, Life blue, Space orange, Earth purple.
+  - Planets without missions yet show dim, with "coming soon".
+  - Tapping a planet flies the camera down onto it. Missions are stops on a path across its surface, each showing its stars (★–★★★), a lock, or "play".
+  - The chapter's hero walks along the path to the mission you pick (Tardi on Matter).
+  - The win card has "Back to map". The planet view then plays the stars landing and the next mission unlocking.
+- **Unlocks and saving:** finishing a mission with any number of stars unlocks the next one in its chapter. The first mission of each chapter is open. Best stars per mission are saved in localStorage, and a reset button sits on the map.
+- **Matter mission 2:** atoms and the subatomic world, with Tardi. Its name and puzzle are grilled in their own thread.
 - **Mission rule:** the hero has abilities that help it pass. Misusing them, or misreading the science, gets it hurt. Every mission is a puzzle that needs thinking, and fun comes first.
 - **Scoring:** no game over. Knockback only, and stars by hits: ★★★ for 0–2 hits, ★★ for up to 10, ★ for finishing.
 - **Matter level 1 puzzle:** melt the crystal wall → freeze the pool flat into a floor → boil it and ride the convection column as a tun → heat to plasma, which conducts electricity and opens the exit door → dodge the shocks or cool it down.
 
 ## Builds
 - `lab/argon-sandbox.html`: heat a box of argon (engine and visual test).
-- `matter-1.html`: Matter mission 1, Tardi's crossing (artifact https://claude.ai/artifact/HeJfY7f2QYus1M8q8MK7yU). Glowing look applied 2026-12-21 (step 1 of 3). State-change moments and lever lockout added. Step 2: wet liquid, tighter camera on Tardi. Step 3: iPhone test.
+- `matter-1.html` (moves to `lab/matter-1-vanilla.html` in build step 1): Matter mission 1, Tardi's crossing (artifact https://claude.ai/artifact/HeJfY7f2QYus1M8q8MK7yU). Glowing look applied 2026-12-21 (step 1 of 3). State-change moments and lever lockout added. Step 2: wet liquid, tighter camera on Tardi. Step 3: iPhone test.
 - `lab/look-glow.html`: the approved look test (artifact https://claude.ai/artifact/CaZKqntNGNqNbrCpAVjWi6). Weak spots: the liquid looks like beads, the start ledge is boxy, Tardi is small on desktop, and it has not been tested on a real iPhone.
 
+## Build plan (menu + port)
+One session each, in order. Each session ends playable and pushed.
+1. **Scaffold and deploy:** Vite + React + TypeScript + React Three Fiber, a hash router, and a GitHub Action that deploys to Pages. Move `matter-1.html` to `lab/matter-1-vanilla.html` as the reference; `lab/` stays playable on Pages.
+2. **Port mission 1, 1:1:** rebuild Tardi's crossing in `src/missions/matter-1/`, and pull the shared look (fog, bloom, motes, grain, Tardi's model) into a shared module. Check it side by side against `lab/matter-1-vanilla.html`. It must look and play the same.
+3. **Save system:** a versioned localStorage store for best stars and unlocks, plus "Back to map" on the win card.
+4. **Universe map:** the 5 tinted planets, "coming soon", the title overlay and the reset button.
+5. **Planet view:** fly down to the Matter planet, the mission path with stars and locks, Tardi walking to the picked stop, and the unlock animation. Then test on a real iPhone.
+
+Mission 2 is built after its own grilling thread, on top of step 5.
+
 ## Later
-Sound polish, a save system, the world map, the next chapters.
+Sound polish, the other 4 heroes, the next chapters.

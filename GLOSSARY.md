@@ -1,0 +1,14 @@
+# Glossary
+
+- **Chapter:** one of the book's 5 sections (Matter, Energy and Forces, Life, Space, Earth). Each chapter is a planet on the map and has one hero.
+- **Lesson:** one topic from the book's table of contents (for example Solids, or Radioactivity). Lessons are the curriculum, not game units.
+- **Mission:** one playable puzzle. It packs several lessons from one chapter. Missions are numbered within their chapter (Matter 1, Matter 2).
+- **Hero:** a chapter's playable creature, picked for real traits that fit its science (Tardi for Matter).
+- **Map:** the opening screen, a universe of chapter planets.
+- **Planet view:** the surface of one planet, where its missions are stops on a path.
+- **Stars:** a mission's score: ★★★ for 0–2 hits, ★★ for up to 10, ★ for finishing.
+- **Unlock:** finishing a mission with any stars opens the next mission in its chapter.
+- **State-change moment:** the slow-down card shown when matter changes state (real temperature, a before → after model, one sentence on why).
+- **Tun:** Tardi's curled-up survival form. It drifts on rising currents.
+
+Not used: "world" and "level". Say chapter or mission.
