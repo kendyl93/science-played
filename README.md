@@ -1,4 +1,4 @@
-# True Scale
+# Science, Played
 
 A browser puzzle game where the science is real. Each chapter is a world, and each mission is a puzzle built on real physics in a made-up setting. The concept is true and the numbers on screen are real. Time, scale and speed are compressed so it can be played.
 

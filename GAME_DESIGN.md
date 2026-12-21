@@ -1,6 +1,6 @@
 # Science game: design decisions (from the grilling session, 2026-12-21)
 
-Working name: **True Scale** (repo github.com/kendyl93/true-scale, private). Inspired by DK's *How Science Works* (New Edition). Hobby, family and portfolio project. Not for sale. Own art and text only; the book is the curriculum map.
+Working name: **Science, Played** (repo github.com/kendyl93/science-played, public). Inspired by DK's *How Science Works* (New Edition). Hobby, family and portfolio project. Not for sale. Own art and text only; the book is the curriculum map.
 
 ## Settled
 - **Audience:** teens and adults.
