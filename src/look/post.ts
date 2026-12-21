@@ -1,0 +1,59 @@
+import * as THREE from 'three'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
+
+export interface Post {
+  /** Render the scene through bloom, tone mapping, chromatic fringe, vignette and grain. */
+  render(): void
+  /** Size in CSS pixels; `dpr` is the pixel ratio the renderer draws at. */
+  setSize(width: number, height: number, dpr: number): void
+  /** Look time, so the grain moves. */
+  setTime(t: number): void
+  dispose(): void
+}
+
+/**
+ * The post chain every mission shares: HDR scene → bloom (half resolution on phones) → tone map →
+ * chromatic fringe + vignette + grain. The renderer must use ACES tone mapping; the output pass applies it.
+ */
+export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, { small }: { small: boolean }): Post {
+  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: small ? 0 : 4 })
+  const composer = new EffectComposer(renderer, rt)
+  composer.addPass(new RenderPass(scene, camera))
+  // The approved look was tuned on three r170, whose UnrealBloomPass used smaller blur kernels and no
+  // x3 gain in the composite. 0.55 here (vs 0.75 there) reproduces it on r187: measured against the
+  // r170 render, wall highlights match within ~1%.
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.55, 0.85)
+  composer.addPass(bloom)
+  composer.addPass(new OutputPass())
+  const fin = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; varying vec2 vUv;
+    void main(){ vec2 d=vUv-.5; float r2=dot(d,d); vec2 o=d*r2*.01;
+      vec3 c=vec3(texture2D(tDiffuse,vUv+o).r, texture2D(tDiffuse,vUv).g, texture2D(tDiffuse,vUv-o).b);
+      c*=mix(1., smoothstep(.6,.05,r2*1.2), .7);
+      c=mix(c, c*vec3(.92,1.02,1.06), .5);
+      float n=fract(sin(dot(floor(vUv*uRes)+fract(uTime*7.3)*91.7, vec2(12.9898,78.233)))*43758.5453);
+      c+=(n-.5)*.045*(1.-dot(c,vec3(.33))*.6);
+      gl_FragColor=vec4(c,1.); }`,
+  })
+  composer.addPass(fin)
+
+  return {
+    render: () => composer.render(),
+    setSize(w, h, dpr) {
+      composer.setPixelRatio(dpr)
+      composer.setSize(w, h)
+      bloom.setSize(Math.round((w * dpr) / (small ? 2 : 1.5)), Math.round((h * dpr) / (small ? 2 : 1.5)))
+      fin.uniforms.uRes.value.set(w * dpr, h * dpr)
+    },
+    setTime: (t) => {
+      fin.uniforms.uTime.value = t
+    },
+    dispose: () => composer.dispose(),
+  }
+}

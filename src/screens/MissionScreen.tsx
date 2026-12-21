@@ -1,16 +1,15 @@
 import { Link, useParams } from 'react-router-dom'
+import { Matter1 } from '../missions/matter-1'
 
-// Placeholder: mission 1 is ported into src/missions/matter-1/ in build step 2.
-// Until then it links to the vanilla build in lab/.
+// Missions are screens of the one app, routed by hash: #/matter/1 is Matter, mission 1.
 export function MissionScreen() {
   const { chapter, mission } = useParams()
-  const isMatter1 = chapter === 'matter' && mission === '1'
+  if (chapter === 'matter' && mission === '1') return <Matter1 />
   return (
     <div className="screen">
       <div className="overlay">
-        <h1>{isMatter1 ? "Tardi's crossing" : `${chapter} · ${mission}`}</h1>
+        <h1>{`${chapter} · ${mission}`}</h1>
         <p>Mission placeholder</p>
-        {isMatter1 && <a href={`${import.meta.env.BASE_URL}lab/matter-1-vanilla.html`}>Play Matter, mission 1</a>}
         <Link to="/">Back to map</Link>
       </div>
     </div>
