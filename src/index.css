@@ -1,0 +1,17 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: #050b14;
+  color: #cfe9f0;
+}
+html, body, #root { height: 100%; margin: 0; }
+.screen { position: relative; height: 100%; }
+.screen canvas { display: block; }
+.overlay {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 0.75rem;
+  text-align: center; padding: 1rem; pointer-events: none;
+}
+.overlay a { pointer-events: auto; color: #6fe3d0; }
+.overlay h1 { margin: 0; font-weight: 600; letter-spacing: 0.04em; }
+.overlay p { margin: 0; opacity: 0.75; }

@@ -2,3 +2,6 @@
 refs/book-*.jpg
 refs/slopwater-*.jpg
 .DS_Store
+node_modules/
+dist/
+*.tsbuildinfo

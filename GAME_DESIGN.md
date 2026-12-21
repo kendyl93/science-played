@@ -41,12 +41,12 @@ Working name: **Science, Played** (repo github.com/kendyl93/science-played, publ
 
 ## Builds
 - `lab/argon-sandbox.html`: heat a box of argon (engine and visual test).
-- `matter-1.html` (moves to `lab/matter-1-vanilla.html` in build step 1): Matter mission 1, Tardi's crossing (artifact https://claude.ai/artifact/HeJfY7f2QYus1M8q8MK7yU). Glowing look applied 2026-12-21 (step 1 of 3). State-change moments and lever lockout added. Step 2: wet liquid, tighter camera on Tardi. Step 3: iPhone test.
+- `lab/matter-1-vanilla.html` (moved from `matter-1.html` in build step 1, 2026-12-21): Matter mission 1, Tardi's crossing (artifact https://claude.ai/artifact/HeJfY7f2QYus1M8q8MK7yU). Glowing look applied 2026-12-21 (step 1 of 3). State-change moments and lever lockout added. Step 2: wet liquid, tighter camera on Tardi. Step 3: iPhone test.
 - `lab/look-glow.html`: the approved look test (artifact https://claude.ai/artifact/CaZKqntNGNqNbrCpAVjWi6). Weak spots: the liquid looks like beads, the start ledge is boxy, Tardi is small on desktop, and it has not been tested on a real iPhone.
 
 ## Build plan (menu + port)
 One session each, in order. Each session ends playable and pushed.
-1. **Scaffold and deploy:** Vite + React + TypeScript + React Three Fiber, a hash router, and a GitHub Action that deploys to Pages. Move `matter-1.html` to `lab/matter-1-vanilla.html` as the reference; `lab/` stays playable on Pages.
+1. **Scaffold and deploy (done 2026-12-21):** Vite + React + TypeScript + React Three Fiber, a hash router, and a GitHub Action that deploys to Pages. Move `matter-1.html` to `lab/matter-1-vanilla.html` as the reference; `lab/` stays playable on Pages.
 2. **Port mission 1, 1:1:** rebuild Tardi's crossing in `src/missions/matter-1/`, and pull the shared look (fog, bloom, motes, grain, Tardi's model) into a shared module. Check it side by side against `lab/matter-1-vanilla.html`. It must look and play the same.
 3. **Save system:** a versioned localStorage store for best stars and unlocks, plus "Back to map" on the win card.
 4. **Universe map:** the 5 tinted planets, "coming soon", the title overlay and the reset button.
