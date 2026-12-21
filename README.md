@@ -23,7 +23,7 @@ npm run dev
 Then open http://localhost:5173/science-played/. `npm run build` writes `dist/`. `lab/` and `refs/` are served as they are, and copied into `dist/` at build time.
 
 ## Design
-All settled decisions and the build plan are in [GAME_DESIGN.md](GAME_DESIGN.md). Terms are in [GLOSSARY.md](GLOSSARY.md). Screenshots are in `refs/`; `refs/port/` holds the reference-vs-port comparisons and `refs/map/` the universe map.
+All settled decisions are in [GAME_DESIGN.md](GAME_DESIGN.md). Terms are in [GLOSSARY.md](GLOSSARY.md). How the game is built and extended is in [docs/PATTERNS.md](docs/PATTERNS.md); how we work is in [docs/WORKFLOW.md](docs/WORKFLOW.md). Screenshots are in `refs/`; `refs/port/` holds the reference-vs-port comparisons and `refs/map/` the universe map.
 
 ## Code
 - `src/missions/matter-1/`: the mission. `sim/` is the plain-TypeScript simulation, `game.ts` ties it to sound, toasts and state-change moments, `scene.ts` builds the 3D world, `ui/` holds the React overlays.
