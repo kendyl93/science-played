@@ -3,17 +3,22 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { createPost, disposeTree } from '../look'
 import type { ChapterId } from '../data/chapters'
+import { veil } from '../lib/veil'
 import { createMapWorld, type ScreenSlot } from './scene'
 
 export interface MapStageApi {
   /** highlight a planet from outside the canvas (a label under the pointer) */
   setHover(id: ChapterId | null): void
+  /** fly the camera down onto a planet; `done` is called when the planet fills the screen */
+  dive(id: ChapterId, done: () => void): void
 }
 
 interface StageProps {
   /** phones: lighter scene and cheaper bloom, decided once when the screen opens */
   small: boolean
   reduced: boolean
+  /** coming back from a planet view: start down on that planet and pull out to the map */
+  arriveFrom?: ChapterId
   /** a tap or click landed on a planet */
   onPick(id: ChapterId): void
   /** the pointer moved on or off a planet (mouse only) */
@@ -42,10 +47,15 @@ export function MapStage(props: StageProps) {
   )
 }
 
-function World({ small, reduced, onPick, onHover, onFrame, apiRef }: StageProps) {
+const smooth = (a: number, b: number, v: number) => {
+  const k = Math.min(1, Math.max(0, (v - a) / (b - a)))
+  return k * k * (3 - 2 * k)
+}
+
+function World({ small, reduced, arriveFrom, onPick, onHover, onFrame, apiRef }: StageProps) {
   const { gl, scene, camera, size } = useThree()
   const dpr = useThree((s) => s.viewport.dpr)
-  const world = useMemo(() => createMapWorld({ small, reduced }, camera as THREE.PerspectiveCamera), [camera, small, reduced])
+  const world = useMemo(() => createMapWorld({ small, reduced, arriveFrom }, camera as THREE.PerspectiveCamera), [camera, small, reduced, arriveFrom])
   const post = useMemo(() => createPost(gl, scene, camera, { small }), [gl, scene, camera, small])
   // the handlers change every render of the screen; the listeners below must not
   const cb = useRef({ onPick, onHover, onFrame })
@@ -54,7 +64,7 @@ function World({ small, reduced, onPick, onHover, onFrame, apiRef }: StageProps)
   useEffect(() => {
     scene.add(world.root)
     scene.fog = world.fog
-    apiRef.current = { setHover: (id) => world.setHover(id) }
+    apiRef.current = { setHover: (id) => world.setHover(id), dive: (id, done) => world.dive(id, done) }
     return () => {
       apiRef.current = null
       scene.remove(world.root)
@@ -124,8 +134,17 @@ function World({ small, reduced, onPick, onHover, onFrame, apiRef }: StageProps)
     }
   }, [gl, world])
 
+  const veilCleared = useRef(false)
   useFrame((_, delta) => {
     world.update(delta)
+    // the veil follows the flight: it rises as the camera nears the planet, and clears as it pulls back out
+    const f = world.flight
+    if (f.mode === 'dive') veil.set(smooth(0.6, 1, f.k), { tone: 'haze' })
+    else if (f.mode === 'arrive') veil.set(1 - smooth(0, 0.55, f.k), { tone: 'haze' })
+    else if (veil.level > 0 && !veilCleared.current) {
+      veilCleared.current = true
+      veil.set(0)
+    }
     post.setTime(world.time)
     post.render()
     cb.current.onFrame(world.screen)

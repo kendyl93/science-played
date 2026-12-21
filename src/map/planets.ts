@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { GL, type Look } from '../look'
+import { GL, NOISE3 as NOISE, type Look } from '../look'
 import type { ChapterId, ChapterInfo } from '../data/chapters'
 import type { Placed } from './layout'
 
@@ -11,21 +11,6 @@ const SPIN: Record<ChapterId, number> = { matter: 0.055, energy: 0.07, life: 0.0
 /** Axial tilt in radians. */
 const TILT: Record<ChapterId, number> = { matter: 0.32, energy: -0.25, life: 0.4, space: -0.38, earth: 0.55 }
 
-/** 3D value noise, fbm and cellular noise for the surfaces (the look's `GL` only has 2D noise). */
-const NOISE = /* glsl */ `
-float h31(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
-vec3 h33(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
-float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-  return mix(mix(mix(h31(i),h31(i+vec3(1.,0.,0.)),f.x), mix(h31(i+vec3(0.,1.,0.)),h31(i+vec3(1.,1.,0.)),f.x),f.y),
-             mix(mix(h31(i+vec3(0.,0.,1.)),h31(i+vec3(1.,0.,1.)),f.x), mix(h31(i+vec3(0.,1.,1.)),h31(i+vec3(1.,1.,1.)),f.x),f.y), f.z); }
-float f3(vec3 p){ float v=0., a=.5; for(int i=0;i<5;i++){ v+=a*n3(p); p=p*2.02+vec3(5.2,1.3,8.7); a*=.5; } return v; }
-/* cellular noise: x = distance to the nearest point, y = to the second nearest, z/w = hashes of the nearest cell */
-vec4 vor(vec3 p, out vec3 cid){ vec3 i=floor(p), f=fract(p); float d1=8., d2=8.; cid=i;
-  for(int z=-1;z<=1;z++) for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
-    vec3 g=vec3(float(x),float(y),float(z)); vec3 r=g+h33(i+g)-f; float d=dot(r,r);
-    if(d<d1){ d2=d1; d1=d; cid=i+g; } else if(d<d2) d2=d; }
-  return vec4(sqrt(d1), sqrt(d2), h31(cid), h31(cid+7.7)); }
-`
 
 const PLANET_VERT = GL + /* glsl */ `
 varying vec3 vObj, vN, vV, vTx, vTy, vTz; varying float vF;

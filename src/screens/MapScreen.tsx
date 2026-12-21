@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { CHAPTERS, type ChapterId, type ChapterInfo } from '../data/chapters'
 import { useSave, type Save } from '../lib/save'
+import { veil } from '../lib/veil'
 import { MapStage, type MapStageApi } from '../map/MapStage'
-import { MissionPanel } from '../map/MissionPanel'
 import { ResetControl } from '../map/ResetControl'
 import type { ScreenSlot } from '../map/scene'
 import { markTitleSeen, titleSeen } from '../map/session'
@@ -23,17 +24,26 @@ function chapterLine(c: ChapterInfo, save: Save) {
  */
 export function MapScreen() {
   const save = useSave()
+  const navigate = useNavigate()
+  // coming back from a planet view the camera starts down on that planet and pulls out; the router state says which
+  const arriveFrom = (useLocation().state as { from?: string } | null)?.from
+  const [from] = useState(() => CHAPTERS.find((c) => c.id === arriveFrom)?.id)
   const [{ small, reduced }] = useState(() => ({
     small: Math.min(innerWidth, innerHeight) < 600,
     reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
   }))
   const [titleOpen, setTitleOpen] = useState(() => !titleSeen())
-  const [panel, setPanel] = useState<ChapterId | null>(null)
   const [hover, setHover] = useState<ChapterId | null>(null)
+  const [flying, setFlying] = useState(false)
   const [toast, setToast] = useState({ text: '', on: false })
   const stage = useRef<MapStageApi | null>(null)
   const labelEls = useRef<Partial<Record<ChapterId, HTMLElement | null>>>({})
   const toastTimer = useRef<number>(0)
+
+  // plain visits start with the veil down; a pull-out from a planet keeps it up until the camera is moving
+  useLayoutEffect(() => {
+    if (!from) veil.set(0, { ms: 300 })
+  }, [from])
 
   const dismissTitle = useCallback(() => {
     markTitleSeen()
@@ -54,14 +64,16 @@ export function MapScreen() {
   const onPick = useCallback((id: ChapterId) => {
     const chapter = CHAPTERS.find((c) => c.id === id)!
     if (chapter.missions.some((m) => m.built)) {
-      // step 5 replaces this with flying down to the planet
-      setPanel(id)
+      // fly the camera down onto the planet; when it fills the screen, the planet view takes over
+      setFlying(true)
+      setToast((t) => ({ ...t, on: false }))
+      stage.current?.dive(id, () => navigate(`/${id}`, { state: { from: 'map' } }))
       return
     }
     setToast({ text: `${chapter.title} is coming soon`, on: true })
     clearTimeout(toastTimer.current)
     toastTimer.current = window.setTimeout(() => setToast((t) => ({ ...t, on: false })), 2400)
-  }, [])
+  }, [navigate])
 
   // labels follow their planets every frame without a React render
   const onFrame = useCallback((screen: readonly ScreenSlot[]) => {
@@ -71,10 +83,9 @@ export function MapScreen() {
     }
   }, [])
 
-  const open = panel ? CHAPTERS.find((c) => c.id === panel)! : null
   return (
-    <div className={'screen map' + (titleOpen ? ' titled' : '')}>
-      <MapStage small={small} reduced={reduced} onPick={onPick} onHover={setHover} onFrame={onFrame} apiRef={stage} />
+    <div className={'screen map' + (titleOpen ? ' titled' : '') + (flying ? ' flying' : '') + (from ? ' arriving' : '')}>
+      <MapStage small={small} reduced={reduced} arriveFrom={from} onPick={onPick} onHover={setHover} onFrame={onFrame} apiRef={stage} />
 
       <div className={'labels' + (titleOpen ? '' : ' on')}>
         {CHAPTERS.map((c) => {
@@ -86,7 +97,8 @@ export function MapScreen() {
               className={'plabel' + (line.lit ? ' lit' : ' dim') + (hover === c.id ? ' hot' : '')}
               style={{ '--c': c.color } as React.CSSProperties}
               aria-label={line.aria}
-              tabIndex={titleOpen ? -1 : 0}
+              tabIndex={titleOpen || flying ? -1 : 0}
+              disabled={flying}
               onClick={() => onPick(c.id)}
               onPointerEnter={(e) => e.pointerType === 'mouse' && stage.current?.setHover(c.id)}
               onPointerLeave={(e) => e.pointerType === 'mouse' && stage.current?.setHover(null)}
@@ -112,8 +124,6 @@ export function MapScreen() {
         <p className="tag">A puzzle game where the science is real</p>
         <p className="hint">Tap anywhere to begin</p>
       </div>
-
-      {open && <MissionPanel chapter={open} onClose={() => setPanel(null)} />}
     </div>
   )
 }

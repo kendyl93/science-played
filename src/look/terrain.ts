@@ -29,12 +29,24 @@ export function createSeabed(look: Look, { playWidth }: { playWidth: number }) {
 /** A cluster of crystals: x, depth z, and how many shards. */
 export type CrystalCluster = [x: number, z: number, count: number]
 
+export interface CrystalOptions {
+  /** the ground height under a shard (default: the flat seabed of the side-view missions) */
+  groundY?: (x: number, z: number) => number
+  /** size factor for a shard at (x, z) (default: the side-view missions' rule, bigger the farther behind the play plane) */
+  scaleAt?: (x: number, z: number) => number
+  /** how far a cluster spreads in x and z (default 2.4 and 1.4) */
+  spread?: [number, number]
+}
+
 /** Glowing crystal shards on the seabed, one instanced draw. Clusters behind the play plane are scaled up. */
-export function createCrystals(look: Look, clusters: CrystalCluster[]) {
+export function createCrystals(look: Look, clusters: CrystalCluster[], { groundY, scaleAt, spread = [2.4, 1.4] }: CrystalOptions = {}) {
   const { RR, small } = look
   const spots: [number, number, number][] = []
   for (const [cx, cz, n] of clusters)
-    for (let i = 0; i < n * (small ? 0.6 : 1); i++) spots.push([cx + RR(-2.4, 2.4), cz + RR(-1.4, 1.4), cz > 0 ? 0.5 : 1 + Math.max(0, -cz - 10) * 0.08])
+    for (let i = 0; i < n * (small ? 0.6 : 1); i++) {
+      const x = cx + RR(-spread[0], spread[0]), z = cz + RR(-spread[1], spread[1])
+      spots.push([x, z, scaleAt ? scaleAt(x, z) : cz > 0 ? 0.5 : 1 + Math.max(0, -cz - 10) * 0.08])
+    }
   const gb = new THREE.CylinderGeometry(1, 1.1, 0.78, 6, 1, true)
   gb.translate(0, 0.39, 0)
   const gt = new THREE.ConeGeometry(1, 0.22, 6, 1, true)
@@ -60,7 +72,7 @@ export function createCrystals(look: Look, clusters: CrystalCluster[]) {
   spots.forEach(([x, z, k], i) => {
     const h = RR(0.9, 3.8) * k, r = RR(0.14, 0.32) * k
     Q.setFromEuler(E.set(RR(-0.3, 0.3), RR(0, 6), RR(-0.35, 0.35)))
-    M.compose(new THREE.Vector3(x, -0.4, z), Q, new THREE.Vector3(r, h, r))
+    M.compose(new THREE.Vector3(x, (groundY ? groundY(x, z) : 0) - 0.4, z), Q, new THREE.Vector3(r, h, r))
     mesh.setMatrixAt(i, M)
   })
   return mesh

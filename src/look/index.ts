@@ -15,9 +15,9 @@
  */
 export { Look, type LookOptions, type LookUniforms } from './look'
 export { lin, sstep, clamp, makeRng, disposeTree, type Rng } from './util'
-export { GL, fogU } from './glsl'
+export { GL, NOISE3, fogU } from './glsl'
 export { blobRock, fbm3, type BlobOptions, type RockMatOptions } from './rock'
-export { createSeabed, createCrystals, type CrystalCluster } from './terrain'
+export { createSeabed, createCrystals, type CrystalCluster, type CrystalOptions } from './terrain'
 export { pointsGeo, addPoints } from './points'
 export { addDust, addBokeh, addForegroundMotes, addLightShafts, type Box, type ShaftDef } from './motes'
 export { makeTrails, makeBolt, trailPush, trailBuild, regenBolt, type Trails } from './ribbons'

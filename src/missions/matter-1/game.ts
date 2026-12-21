@@ -1,5 +1,6 @@
 import { save } from '../../lib/save'
 import { createStore, type Store } from '../../lib/store'
+import { rewardFor, type Reward } from '../../planet/reward'
 import { Sound } from './audio'
 import { fmt } from './format'
 import { ionFrac, pT, TMIN } from './sim/argon'
@@ -58,6 +59,8 @@ export class Matter1Game {
   readonly moments: Moments
   readonly hud: Store<HudSnap>
   readonly result: Store<WinResult | null> = createStore<WinResult | null>(null)
+  /** set when the last win beat the best stars; the win card hands it to the planet view, which replays it once */
+  reward: Reward | null = null
 
   /** the overlays need to put labels where world points are; the scene fills this in */
   project: (x: number, y: number) => [number, number] = () => [0, 0]
@@ -83,6 +86,8 @@ export class Matter1Game {
       toast: (m, ms) => this.toasts.show(m, ms),
       holdToast: (on) => this.toasts.hold(on),
       win: (r) => {
+        // what this run adds to the best, for the planet view to replay; the save is written first-hand below
+        this.reward = rewardFor('matter-1', save.bestStars('matter-1'), r.stars)
         save.recordFinish('matter-1', r.stars)
         clearTimeout(this.winTimer)
         this.winTimer = setTimeout(() => this.result.set(r), 600)
@@ -105,6 +110,7 @@ export class Matter1Game {
     s.respawn()
     clearTimeout(this.winTimer)
     this.result.set(null)
+    this.reward = null
     this.toasts.show('Get Tardi to the exit door, top right. The crystal wall is in the way. Levers change the temperature of the whole box.')
   }
 

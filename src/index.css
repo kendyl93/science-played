@@ -21,3 +21,8 @@ html, body, #root { height: 100%; margin: 0; }
   background: rgba(127, 230, 255, 0.12);
 }
 .overlay button:hover { background: rgba(127, 230, 255, 0.24); }
+
+/* the veil above the router: it covers a screen change (see lib/veil) */
+.veil { position: fixed; inset: 0; z-index: 100; pointer-events: none; opacity: 0; }
+.veil[data-tone='haze'] { background: radial-gradient(ellipse 80% 70% at 50% 58%, #d9fff7 0%, #67e6d2 16%, #1f9d99 40%, #0b4552 72%, #04202b 100%); }
+.veil[data-tone='dark'] { background: #020a12; }

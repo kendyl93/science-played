@@ -23,10 +23,22 @@ export interface ScreenSlot {
   r: number
 }
 
+/** The camera's flight between the map and a planet. `dive` falls onto a planet; `arrive` pulls back out of one. */
+export interface MapFlight {
+  mode: 'idle' | 'dive' | 'arrive'
+  /** 0..1 through the flight */
+  k: number
+}
+
 export interface MapWorld {
   root: THREE.Group
   fog: THREE.FogExp2
   readonly time: number
+  readonly flight: MapFlight
+  /** Fly the camera down onto a planet; `done` is called once, when the planet fills the screen. */
+  dive(id: ChapterId, done: () => void): void
+  /** Start already down on a planet and pull back out to the map (coming back from the planet view). */
+  arrive(id: ChapterId): void
   /** one per chapter, in chapter order; refreshed every frame */
   readonly screen: readonly ScreenSlot[]
   resize(width: number, height: number, dpr: number): void
@@ -39,7 +51,7 @@ export interface MapWorld {
 }
 
 /** Builds the universe map from the shared look. The camera only drifts: planets spin, nothing else moves them. */
-export function createMapWorld(opts: { small: boolean; reduced: boolean }, camera: THREE.PerspectiveCamera): MapWorld {
+export function createMapWorld(opts: { small: boolean; reduced: boolean; arriveFrom?: ChapterId }, camera: THREE.PerspectiveCamera): MapWorld {
   const look = new Look({ ...opts, tint: lin(0.35, 0.3, 1.1) })
   const { reduced, u: U } = look
   const root = new THREE.Group()
@@ -78,6 +90,21 @@ export function createMapWorld(opts: { small: boolean; reduced: boolean }, camer
   const rest = new THREE.Vector2()
   const centres = CHAPTERS.map(() => new THREE.Vector2())
 
+  // the flight between the map and a planet
+  const flight: MapFlight = { mode: 'idle', k: 0 }
+  let flightId: ChapterId = 'matter'
+  let flightDone: (() => void) | null = null
+  const FLIGHT_S = reduced ? 0.4 : 2.1
+  /** how close the camera ends up to a planet's centre, in planet radii: close enough that the surface fills the view */
+  const END_DIST = 1.45
+  const endPos = new THREE.Vector3()
+  const restPos = new THREE.Vector3()
+  const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
+  if (opts.arriveFrom) {
+    flight.mode = 'arrive'
+    flightId = opts.arriveFrom
+  }
+
   function resize(width: number, height: number, dpr: number) {
     w = width
     h = height
@@ -109,9 +136,27 @@ export function createMapWorld(opts: { small: boolean; reduced: boolean }, camer
     ptrX += (ptrTX - ptrX) * Math.min(1, dt * 2.5)
     ptrY += (ptrTY - ptrY) * Math.min(1, dt * 2.5)
     const sway = reduced ? 0 : 1
-    const ox = ptrX * 1.3 * sway + Math.sin(time * 0.11) * 0.5 * sway
-    const oy = ptrY * 0.8 * sway + Math.sin(time * 0.14 + 1) * 0.3 * sway
-    camera.position.set(rest.x + ox, rest.y + oy, layout.dist)
+    let ox = ptrX * 1.3 * sway + Math.sin(time * 0.11) * 0.5 * sway
+    let oy = ptrY * 0.8 * sway + Math.sin(time * 0.14 + 1) * 0.3 * sway
+    restPos.set(rest.x + ox, rest.y + oy, layout.dist)
+    if (flight.mode === 'idle') camera.position.copy(restPos)
+    else {
+      flight.k = Math.min(1, flight.k + dt / FLIGHT_S)
+      const e = ease(flight.mode === 'dive' ? flight.k : 1 - flight.k) // 0 at rest, 1 down on the planet
+      const pl = planets[CHAPTERS.findIndex((c) => c.id === flightId)]
+      endPos.set(pl.group.position.x, pl.group.position.y, pl.group.position.z + pl.radius * END_DIST)
+      camera.position.lerpVectors(restPos, endPos, e)
+      ox = camera.position.x - rest.x
+      oy = camera.position.y - rest.y
+      if (flight.k >= 1) {
+        if (flight.mode === 'arrive') flight.mode = 'idle'
+        else {
+          const d = flightDone
+          flightDone = null
+          d?.()
+        }
+      }
+    }
     camera.updateMatrixWorld()
     nebula.setDrift(ox / layout.viewH, oy / layout.viewH)
     fgMotes.update(camera, dt)
@@ -136,6 +181,19 @@ export function createMapWorld(opts: { small: boolean; reduced: boolean }, camer
     get time() {
       return time
     },
+    flight,
+    dive(id, done) {
+      if (flight.mode !== 'idle') return
+      flightId = id
+      flightDone = done
+      flight.mode = 'dive'
+      flight.k = 0
+    },
+    arrive(id) {
+      flightId = id
+      flight.mode = 'arrive'
+      flight.k = 0
+    },
     screen,
     resize,
     update,
@@ -149,6 +207,7 @@ export function createMapWorld(opts: { small: boolean; reduced: boolean }, camer
       planets.forEach((p) => p.setHover(p.id === id ? 1 : 0))
     },
     pick(x, y) {
+      if (flight.mode !== 'idle') return null
       let best: ChapterId | null = null
       let bestScore = Infinity
       for (const s of screen) {

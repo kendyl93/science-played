@@ -65,6 +65,27 @@ describe('save', () => {
     expect(store.data.has(SAVE_KEY)).toBe(false)
   })
 
+  it('remembers the mission last played per chapter, and a reload keeps it', () => {
+    const store = memoryStorage()
+    const s = createSave(store)
+    expect(s.lastPlayed('matter')).toBeUndefined()
+    s.setLastPlayed('matter-1')
+    expect(s.lastPlayed('matter')).toBe('matter-1')
+    s.recordFinish('matter-1', 2) // saving stars must not drop it
+    expect(createSave(store).lastPlayed('matter')).toBe('matter-1')
+    s.setLastPlayed('ghost-1')
+    expect(s.lastPlayed('ghost')).toBeUndefined()
+    s.resetProgress()
+    expect(s.lastPlayed('matter')).toBeUndefined()
+  })
+
+  it('drops a last-played entry that names a mission from another chapter', () => {
+    const s = createSave(memoryStorage('{"v":1,"stars":{},"last":{"matter":"matter-2","life":"matter-1","earth":7}}'))
+    expect(s.lastPlayed('matter')).toBe('matter-2')
+    expect(s.lastPlayed('life')).toBeUndefined()
+    expect(s.lastPlayed('earth')).toBeUndefined()
+  })
+
   it('treats corrupt data as an empty save', () => {
     for (const bad of ['{not json', 'null', '42', '[]', '{"v":2,"stars":{"matter-1":3}}', '{"v":1}', '{"v":1,"stars":[1]}']) {
       const s = createSave(memoryStorage(bad))

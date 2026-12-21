@@ -6,11 +6,16 @@ export const SAVE_KEY = 'science-played:v1'
 
 export type Stars = 0 | 1 | 2 | 3
 
-/** What is written to storage. Only best stars are saved: an unlock is "the mission before it has stars". */
+/**
+ * What is written to storage. Best stars are saved (an unlock is "the mission before it has stars"), and the mission
+ * last played in each chapter, so the hero can stand there when the planet view opens.
+ */
 export interface SaveData {
   v: 1
   /** best stars (1..3) by mission id; a mission never finished has no entry */
   stars: Record<string, 1 | 2 | 3>
+  /** the mission last played, by chapter id; absent until a mission in the chapter is played */
+  last?: Record<string, string>
 }
 
 /** The slice of `Storage` the save needs. localStorage fits; so does a plain object in a test. */
@@ -38,7 +43,17 @@ export function loadSave(storage: SaveStorage | null): SaveData {
       const s = clampStars(n)
       if (s) stars[id] = s
     }
-    return { v: 1, stars }
+    const data: SaveData = { v: 1, stars }
+    const rawLast = (parsed as { last?: unknown }).last
+    if (typeof rawLast === 'object' && rawLast !== null && !Array.isArray(rawLast)) {
+      const last: Record<string, string> = {}
+      // keep an entry only when the mission exists and belongs to the chapter it is filed under
+      for (const [chapterId, missionId] of Object.entries(rawLast)) {
+        if (typeof missionId === 'string' && findMission(missionId)?.chapter.id === chapterId) last[chapterId] = missionId
+      }
+      if (Object.keys(last).length) data.last = last
+    }
+    return data
   } catch {
     return empty
   }
@@ -53,6 +68,10 @@ export interface Save {
   isUnlocked(id: string): boolean
   /** Keep the best result for a mission. Finishing with any stars unlocks the next mission in its chapter. */
   recordFinish(id: string, stars: number): void
+  /** the mission last played in a chapter, if any */
+  lastPlayed(chapterId: string): string | undefined
+  /** remember that a mission was played; the hero of its chapter stands there on the planet view */
+  setLastPlayed(id: string): void
   /** forget everything */
   resetProgress(): void
 }
@@ -87,7 +106,15 @@ export function createSave(storage: SaveStorage | null): Save {
       const s = clampStars(Math.round(stars))
       if (!s || !findMission(id)) return
       if (s <= bestStars(id)) return
-      persist({ v: 1, stars: { ...store.get().stars, [id]: s } })
+      persist({ ...store.get(), stars: { ...store.get().stars, [id]: s } })
+    },
+    lastPlayed(chapterId) {
+      return store.get().last?.[chapterId]
+    },
+    setLastPlayed(id) {
+      const found = findMission(id)
+      if (!found || store.get().last?.[found.chapter.id] === id) return
+      persist({ ...store.get(), last: { ...store.get().last, [found.chapter.id]: id } })
     },
     resetProgress() {
       store.set({ v: 1, stars: {} })

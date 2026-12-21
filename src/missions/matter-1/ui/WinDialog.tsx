@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../../../lib/store'
+import { reward } from '../../../planet/reward'
 import type { Matter1Game } from '../game'
 
 /** The win card: stars by hits, time, and what to do for the third star. */
@@ -26,7 +27,15 @@ export function WinDialog({ game }: { game: Matter1Game }) {
       </p>
       <div className="row">
         <button onClick={() => game.reset()}>Play again</button>
-        <button onClick={() => navigate('/')}>Back to map</button>
+        <button
+          onClick={() => {
+            // to the planet view, not the universe; a new best is handed over once so the stars can land there
+            reward.queue(game.reward)
+            navigate('/matter')
+          }}
+        >
+          Back to map
+        </button>
       </div>
     </dialog>
   )
