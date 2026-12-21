@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useStore } from '../../../lib/store'
 import type { Matter1Game } from '../game'
 
@@ -6,6 +7,7 @@ import type { Matter1Game } from '../game'
 export function WinDialog({ game }: { game: Matter1Game }) {
   const r = useStore(game.result)
   const dlg = useRef<HTMLDialogElement>(null)
+  const navigate = useNavigate()
   useEffect(() => {
     const d = dlg.current
     if (!d) return
@@ -24,6 +26,7 @@ export function WinDialog({ game }: { game: Matter1Game }) {
       </p>
       <div className="row">
         <button onClick={() => game.reset()}>Play again</button>
+        <button onClick={() => navigate('/')}>Back to map</button>
       </div>
     </dialog>
   )

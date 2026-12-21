@@ -1,3 +1,4 @@
+import { save } from '../../lib/save'
 import { createStore, type Store } from '../../lib/store'
 import { Sound } from './audio'
 import { fmt } from './format'
@@ -82,6 +83,7 @@ export class Matter1Game {
       toast: (m, ms) => this.toasts.show(m, ms),
       holdToast: (on) => this.toasts.hold(on),
       win: (r) => {
+        save.recordFinish('matter-1', r.stars)
         clearTimeout(this.winTimer)
         this.winTimer = setTimeout(() => this.result.set(r), 600)
       },
@@ -97,6 +99,7 @@ export class Matter1Game {
   reset() {
     const s = this.sim
     s.reset()
+    this.wasMelted = false
     this.moments.reset()
     this.ts = 1
     s.respawn()
