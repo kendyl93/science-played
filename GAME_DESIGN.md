@@ -1,6 +1,6 @@
 # Science game: design decisions (from the grilling session, 2026-12-21)
 
-Inspired by DK's *How Science Works* (New Edition). Hobby, family and portfolio project. Not for sale. Own art and text only; the book is the curriculum map.
+Working name: **True Scale** (repo github.com/kendyl93/true-scale, private). Inspired by DK's *How Science Works* (New Edition). Hobby, family and portfolio project. Not for sale. Own art and text only; the book is the curriculum map.
 
 ## Settled
 - **Audience:** teens and adults.
@@ -35,4 +35,4 @@ Inspired by DK's *How Science Works* (New Edition). Hobby, family and portfolio 
 - `prototype-look-glow.html`: the approved look test (artifact https://claude.ai/artifact/CaZKqntNGNqNbrCpAVjWi6). Weak spots: the liquid looks like beads, the start ledge is boxy, Tardi is small on desktop, and it has not been tested on a real iPhone.
 
 ## Later
-Sound polish, a save system, the game's name, the world map, the next chapters.
+Sound polish, a save system, the world map, the next chapters.
