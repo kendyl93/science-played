@@ -1,0 +1,93 @@
+/* The universe map. Everything is scoped under .map so it never touches the missions. */
+.map { position: relative; overflow: hidden; background: #02030a; font-family: 'Sora', system-ui, -apple-system, sans-serif; color: #e6eefb; -webkit-user-select: none; user-select: none; }
+.map button { font: inherit; color: inherit; cursor: pointer; }
+.map :focus-visible { outline: 2px solid #9fe8ff; outline-offset: 2px; }
+
+/* the title: over the map until the first tap, then it fades */
+.map .title {
+  position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.7rem; padding: 1rem 1rem 13vh; text-align: center; cursor: pointer; outline-offset: -4px;
+  background: radial-gradient(ellipse 70% 42% at 50% 44%, rgba(2, 4, 14, 0.7), rgba(2, 4, 14, 0) 100%);
+  transition: opacity 0.9s ease, visibility 0s linear 0.9s;
+}
+.map .title.off { opacity: 0; visibility: hidden; pointer-events: none; }
+.map .title h1 {
+  margin: 0; font-weight: 700; font-size: clamp(2.1rem, 9vw, 5.6rem); line-height: 1; letter-spacing: 0.02em;
+  background: linear-gradient(100deg, #9fe8ff 0%, #ffffff 42%, #ffd9a0 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 22px rgba(120, 200, 255, 0.45)) drop-shadow(0 2px 14px rgba(0, 0, 0, 0.7));
+}
+.map .title .tag { margin: 0; font-size: clamp(0.9rem, 2.6vw, 1.15rem); color: rgba(220, 236, 255, 0.85); text-shadow: 0 1px 10px #000; }
+.map .title .hint { margin: 1.2rem 0 0; font-size: 0.85rem; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(190, 220, 255, 0.8); text-shadow: 0 1px 8px #000; animation: map-pulse 2.4s ease-in-out infinite; }
+@keyframes map-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+
+/* planet labels: real buttons that follow their planets */
+.map .labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 0.8s ease 0.2s; }
+.map .labels.on { opacity: 1; }
+.map .plabel {
+  position: absolute; left: 0; top: 0; pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  min-width: 92px; min-height: 44px; padding: 6px 12px; justify-content: center; white-space: nowrap; will-change: transform;
+  border-radius: 14px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: rgba(4, 8, 22, 0.58);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: box-shadow 0.25s, border-color 0.25s, background 0.25s;
+}
+.map .plabel .pname { font-weight: 600; font-size: 13px; line-height: 1.1; }
+.map .plabel .psub { font-size: 11.5px; line-height: 1.1; color: rgba(210, 228, 250, 0.7); font-variant-numeric: tabular-nums; }
+.map .plabel.lit { box-shadow: 0 0 22px color-mix(in srgb, var(--c) 38%, transparent); border-color: color-mix(in srgb, var(--c) 75%, transparent); }
+.map .plabel.lit .psub { color: #ffd76a; letter-spacing: 0.06em; }
+.map .plabel.dim { opacity: 0.72; }
+.map .plabel.hot, .map .plabel:focus-visible { background: rgba(8, 14, 34, 0.78); border-color: var(--c); box-shadow: 0 0 26px color-mix(in srgb, var(--c) 55%, transparent); opacity: 1; }
+
+@media (hover: hover) {
+  .map .plabel:hover { background: rgba(8, 14, 34, 0.78); border-color: var(--c); box-shadow: 0 0 26px color-mix(in srgb, var(--c) 55%, transparent); opacity: 1; }
+}
+
+/* the small reset control in the corner */
+.map .reset {
+  position: absolute; z-index: 3; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem; max-width: calc(100% - 24px);
+  font-size: 12px; color: rgba(210, 228, 250, 0.75); transition: opacity 0.6s ease 0.3s;
+}
+.map.titled .reset { opacity: 0; pointer-events: none; }
+.map .reset button {
+  min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: 12px; color: rgba(210, 228, 250, 0.75);
+  border: 1px solid rgba(160, 200, 255, 0.18); background: rgba(4, 8, 22, 0.5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+@media (hover: hover) { .map .reset button:hover { background: rgba(127, 190, 255, 0.16); color: #fff; } }
+.map .reset button.danger { border-color: rgba(255, 130, 120, 0.5); color: #ffd2cc; }
+
+.map .toast {
+  position: absolute; z-index: 4; left: 50%; top: max(18px, calc(env(safe-area-inset-top) + 14px)); transform: translate(-50%, -8px); opacity: 0; pointer-events: none;
+  width: max-content; max-width: calc(100% - 32px); padding: 11px 18px; border-radius: 14px; font-size: 14px; text-align: center;
+  background: rgba(4, 10, 26, 0.9); border: 1px solid rgba(160, 200, 255, 0.22); box-shadow: 0 0 26px rgba(80, 140, 255, 0.18);
+  transition: opacity 0.3s, transform 0.3s;
+}
+.map .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* The mission panel: a stand-in until the planet view exists (build step 5). Delete with MissionPanel.tsx. */
+.mpanel {
+  width: min(420px, calc(100% - 32px)); padding: 0; border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 18px;
+  background: rgba(5, 9, 24, 0.94); color: #e6eefb; font-family: 'Sora', system-ui, sans-serif;
+  box-shadow: 0 0 60px color-mix(in srgb, var(--accent) 30%, transparent), 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+.mpanel::backdrop { background: rgba(0, 3, 10, 0.6); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.mpanel-body { padding: 18px 20px 20px; }
+.mpanel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mpanel h2 { margin: 0; font-size: 24px; font-weight: 600; color: color-mix(in srgb, var(--accent) 55%, white); }
+.mpanel-x { width: 44px; height: 44px; margin: -8px -10px -8px 0; border: 0; background: none; font-size: 28px; line-height: 1; color: rgba(210, 228, 250, 0.7); border-radius: 12px; cursor: pointer; }
+.mpanel-x:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.mpanel :focus-visible { outline: 2px solid #9fe8ff; outline-offset: 2px; }
+.missions { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.missions li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(160, 200, 255, 0.1); }
+.missions .mname { flex: 1 1 140px; font-weight: 600; font-size: 14.5px; }
+.mstars { color: #ffd76a; letter-spacing: 0.12em; text-shadow: 0 0 10px rgba(255, 210, 90, 0.4); }
+.mstate { opacity: 0.65; font-size: 13.5px; }
+.missions a {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 10px; font-weight: 600; font-size: 14px; text-decoration: none; color: #fff;
+  background: color-mix(in srgb, var(--accent) 35%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 80%, transparent);
+}
+.missions a:hover { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .map .title { transition-duration: 0.2s; }
+  .map .title .hint { animation: none; opacity: 0.8; }
+  .map .labels { transition-duration: 0.2s; }
+}

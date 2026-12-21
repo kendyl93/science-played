@@ -7,7 +7,7 @@ The book *How Science Works* (DK, New Edition) inspired it and serves as its cur
 ## Play
 Live: https://kendyl93.github.io/science-played/ (deployed from `main` by a GitHub Action).
 
-- `#/`: the map (placeholder for now: Matter's missions with saved stars or a lock, and a reset button).
+- `#/`: the universe map, the opening screen: five chapter planets in their book colours under the title. Matter is lit and shows its saved stars; the others are dim ("coming soon"). Tap Matter for its missions. A small corner control resets progress.
 - `#/matter/1`: Matter, mission 1, **Tardi's crossing**, playable. Heat and cool argon from 84 K to about 21,000 K to get Tardi the tardigrade to the exit door. Arrow keys, ↓ to curl into a tun, E for levers; touch pads on phones. Add `?debug` to the URL to expose the game as `window.__m1`.
 - [`lab/matter-1-vanilla.html`](https://kendyl93.github.io/science-played/lab/matter-1-vanilla.html): the original single-file Tardi's crossing, kept unchanged as the reference the React port is checked against.
 - `lab/look-glow.html`: the approved art direction (look test).
@@ -23,10 +23,11 @@ npm run dev
 Then open http://localhost:5173/science-played/. `npm run build` writes `dist/`. `lab/` and `refs/` are served as they are, and copied into `dist/` at build time.
 
 ## Design
-All settled decisions and the build plan are in [GAME_DESIGN.md](GAME_DESIGN.md). Terms are in [GLOSSARY.md](GLOSSARY.md). Screenshots are in `refs/`; `refs/port/` holds the reference-vs-port comparisons.
+All settled decisions and the build plan are in [GAME_DESIGN.md](GAME_DESIGN.md). Terms are in [GLOSSARY.md](GLOSSARY.md). Screenshots are in `refs/`; `refs/port/` holds the reference-vs-port comparisons and `refs/map/` the universe map.
 
 ## Code
 - `src/missions/matter-1/`: the mission. `sim/` is the plain-TypeScript simulation, `game.ts` ties it to sound, toasts and state-change moments, `scene.ts` builds the 3D world, `ui/` holds the React overlays.
 - `src/data/chapters.ts`: the 5 chapters (book colours) and their missions. `src/lib/save.ts`: best stars and unlocks in localStorage; `npm test` runs its unit tests.
 - `src/look/`: the shared look (post-processing, sky and fog, rocks, motes, Tardi). Read the header of `src/look/index.ts` first.
+- `src/map/`: the universe map's 3D scene (`planets.ts`, `space.ts`, `layout.ts`) and its pieces. `?debug` exposes `window.__map`.
 - `src/screens/`: the hash-routed screens. `src/lib/`: small shared helpers.
