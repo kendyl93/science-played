@@ -1,0 +1,1733 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. Question: is "matter as terrain" + a hero inside the scene fun and thought-provoking? Matter, level 1, Tardi the tardigrade. Look: "glowing micro-world" (from prototype-look-glow.html). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tardi's crossing prototype</title>
+<meta name="claude:search" content="A throwaway prototype of a side-view 3D science puzzle game. You play Tardi, a translucent glowing tardigrade, inside a dark navy-teal micro-world of argon atoms, and pull burner and freezer levers to melt a crystal wall, freeze a floor, ride rising hot gas and make plasma that conducts electricity to open the exit portal. Fog, light shafts, dust motes, caustics, 3D rocks, glowing crystals, bloom and lightning. Real transition temperatures, labels, a zoom bubble and sound.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--card:rgba(4,18,28,.64);--ink:#e6f3fb;--muted:rgba(200,228,240,.7);--line:rgba(160,220,255,.15);--solid:#4ef08a;--liquid:#ffd23a;--gas:#ff4a4a;--plasma:#ff5ac8;--bec:#9fe8ff;--dark:#04121c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#020a12;font:15px/1.45 "Sora",system-ui,-apple-system,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#loading{position:fixed;inset:0;display:grid;place-items:center;color:rgba(200,236,250,.8);font:500 17px "Sora",sans-serif}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;white-space:nowrap;font:600 12.5px/1 "Sora",sans-serif;color:var(--ink);background:rgba(4,18,28,.78);border:1px solid rgba(160,220,255,.22);border-radius:99px;padding:5px 9px;box-shadow:0 0 14px rgba(60,190,220,.16)}
+.lbl::after{content:"";position:absolute;left:50%;bottom:-5px;width:8px;height:8px;margin-left:-4px;background:inherit;border-right:inherit;border-bottom:inherit;transform:rotate(45deg);border-radius:1px}
+.lbl.under::after{bottom:auto;top:-5px;transform:rotate(225deg)}
+.lbl.ph{background:rgba(2,8,14,.55);color:rgba(230,243,251,.86);border-color:rgba(160,220,255,.1);font-weight:500}
+.lbl.near{background:rgba(255,210,58,.95);color:var(--dark);border-color:#fff3b8;box-shadow:0 0 18px rgba(255,210,58,.5)}
+.lbl b{color:#ffb070}
+.lbl.near b{color:#a3141a}
+.hud{position:fixed;inset:0;pointer-events:none;display:grid;grid-template-rows:auto 1fr auto;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.card{pointer-events:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.mission{max-width:360px}
+.tag{font-size:12.5px;color:var(--muted);margin:0}
+h1{font:600 26px/1.1 "Sora",system-ui,sans-serif;margin:2px 0 4px;letter-spacing:-.01em}
+.mission p{margin:0 0 8px;font-size:14px;color:rgba(230,243,251,.88)}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.read{text-align:right;min-width:190px;flex-shrink:0}
+.read .big,.read .sub,.ion{white-space:nowrap}
+.big{font:600 30px/1 "Sora",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.sub{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;margin-top:6px;padding:3px 12px;border-radius:99px;color:var(--dark);font-weight:700;font-size:14px;background:var(--solid);box-shadow:0 0 14px rgba(255,255,255,.12)}
+.ion{margin-top:8px;font-size:13px;text-align:left}
+.ion div{height:8px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:3px}
+.ion i{display:block;height:100%;width:0;background:var(--plasma);box-shadow:0 0 10px var(--plasma)}
+.hits{margin-top:6px;font-size:13px}
+.st{color:var(--liquid);letter-spacing:1px;font-size:16px;text-shadow:0 0 8px rgba(255,210,58,.5)}
+.toast{justify-self:center;align-self:end;max-width:560px;background:rgba(4,18,28,.86);border:1px solid var(--line);color:var(--ink);border-radius:14px;padding:12px 16px;opacity:0;transform:translateY(8px);transition:opacity .3s,transform .3s;font-size:14.5px;box-shadow:0 0 24px rgba(60,190,220,.15);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.toast.on{opacity:1;transform:none}
+.bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.bubble{pointer-events:none;width:150px;text-align:center;color:var(--muted);font-size:12.5px;font-weight:600;text-shadow:0 1px 6px #000}
+.bubble canvas{width:150px;height:150px;display:block;border-radius:50%;box-shadow:0 0 0 2px rgba(160,220,255,.35),0 0 30px rgba(70,200,230,.28),0 10px 30px rgba(0,0,0,.5)}
+.keys{pointer-events:auto;font-size:13.5px;color:var(--muted);padding:8px 14px}
+.keys b{color:var(--ink)}
+.pad{display:none;gap:8px;pointer-events:auto}
+.pad button{width:64px;height:64px;border-radius:18px;font-size:15px;background:rgba(4,18,28,.6);color:var(--ink);border:1px solid rgba(160,220,255,.22);touch-action:none;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.pad button:active{background:rgba(127,230,255,.25)}
+.pads{display:none;flex:1;justify-content:space-between;align-items:flex-end}
+button{min-height:44px;border:1px solid rgba(160,220,255,.28);border-radius:12px;padding:0 14px;font:600 14px "Sora",sans-serif;background:rgba(127,230,255,.18);color:var(--ink);cursor:pointer}
+button:hover{background:rgba(127,230,255,.28)}
+button.alt{background:rgba(255,255,255,.06);border-color:rgba(160,220,255,.16)}
+:focus-visible{outline:2px solid var(--bec);outline-offset:2px}
+dialog{max-width:580px;border:1px solid var(--line);border-radius:18px;padding:22px 24px;background:#061520;color:var(--ink);box-shadow:0 0 60px rgba(40,170,210,.18)}
+dialog::backdrop{background:rgba(0,4,8,.66)}
+dialog h2{font:600 28px/1.1 "Sora",system-ui,sans-serif;margin:0 0 10px}
+dialog h3{margin:14px 0 4px;font-size:15px;color:#9fe8ff}
+dialog ul{margin:0;padding-left:20px}
+dialog li{margin:4px 0;font-size:14.5px}
+.bigstars{font-size:44px;color:var(--liquid);letter-spacing:4px;text-shadow:0 0 18px rgba(255,210,58,.6)}
+/* thermometer: log scale 20 K → 40,000 K, book state colours, threshold marks */
+.therm{margin-top:8px;text-align:left}
+.tbar{position:relative;height:8px;border-radius:9px;background:var(--tgrad,#333);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.tbar .tk{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#fff;opacity:.85;border-radius:1px}
+.tbar #tMark{position:absolute;top:-5px;width:0;height:0;margin-left:-6px;border:6px solid transparent;border-top:7px solid #fff;filter:drop-shadow(0 0 4px rgba(255,255,255,.9));transition:left .12s linear}
+.tlab{position:relative;height:14px;margin-top:3px;font-size:10.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.tlab span{position:absolute;top:0}
+@media(max-width:700px){.top .read{min-width:150px}.tlab{font-size:9.5px}}
+/* lever switched off automatically */
+.lbl.autooff{animation:autooff .32s ease-in-out 4 alternate;background:rgba(255,255,255,.96);color:var(--dark);border-color:#fff}
+.lbl.autooff b{color:#a3141a}
+@keyframes autooff{0%{translate:0 0;box-shadow:0 0 22px rgba(255,255,255,.7)}50%{translate:-4px 0}100%{translate:4px 0;background:rgba(4,18,28,.85);color:var(--ink);box-shadow:none}}
+/* state-change moment: big card (first time) and small chip (repeats) */
+.mom{position:fixed;left:50%;top:12px;width:min(440px,calc(100vw - 24px));transform:translate(-50%,-12px);opacity:0;pointer-events:none;transition:opacity .28s,transform .28s;
+ background:rgba(4,18,28,.9);border:1px solid rgba(160,220,255,.28);border-radius:18px;padding:12px 14px 10px;box-shadow:0 0 40px rgba(60,190,220,.22),0 12px 30px rgba(0,0,0,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);z-index:5}
+.mom.on{opacity:1;transform:translate(-50%,0)}
+.momHead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.momHead h2{font:700 22px/1.1 "Sora",sans-serif;margin:0}
+.momT{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.momT b{font:700 20px/1 "Sora",sans-serif}
+.momT span{display:block;font-size:12.5px;color:var(--muted)}
+.momSt{display:flex;align-items:center;gap:6px;margin:6px 0 8px;font-weight:700;font-size:13.5px}
+.momSt i{font-style:normal;padding:2px 10px;border-radius:99px;color:var(--dark)}
+.momBody{display:flex;gap:12px;align-items:center}
+.momPics{display:flex;align-items:center;gap:4px;flex-shrink:0;color:var(--muted);font-size:18px}
+.momPics canvas{width:76px;height:76px;border-radius:50%;box-shadow:0 0 0 2px rgba(160,220,255,.3),0 0 18px rgba(70,200,230,.25)}
+.momWhy{margin:0;font-size:14px;line-height:1.42;color:rgba(230,243,251,.94)}
+.momFoot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:11.5px;color:var(--muted)}
+.momFoot div{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
+.momFoot i{display:block;height:100%;width:100%;background:rgba(160,220,255,.6);transform-origin:left}
+.read{position:relative}
+.chip{position:absolute;right:0;top:calc(100% + 6px);white-space:nowrap;padding:5px 11px;border-radius:99px;font-weight:700;font-size:13px;color:var(--dark);opacity:0;transform:translateY(-4px);transition:opacity .25s,transform .25s;box-shadow:0 0 16px rgba(255,255,255,.18)}
+.chip.on{opacity:1;transform:none}
+@media (pointer:coarse),(max-width:820px){.keys{display:none}.pads{display:flex}.pad{display:flex}}
+@media(max-width:520px){.mom{padding:10px 12px 8px}.momHead h2{font-size:18px}.momT b{font-size:17px}.momPics canvas{width:56px;height:56px}.momWhy{font-size:12.5px;line-height:1.34}.momSt{margin:4px 0 6px}}
+@media(max-width:700px){
+ h1{font-size:20px}.big{font-size:24px}.mission p,.tag{display:none}
+ .card{padding:9px 11px}.read{min-width:0}
+ .bubble,.bubble canvas{width:96px}.bubble canvas{height:96px}.bubble span{display:none}
+ .pad button{width:56px;height:56px}
+}
+@media(max-width:520px){.toast{margin-bottom:96px}.big{font-size:21px}.bubble{position:fixed;left:12px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 66px)}.bubble,.bubble canvas{width:80px}.bubble canvas{height:80px}}
+</style>
+</head>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="loading">Loading Tardi's lab…</div>
+<div id="labels"></div>
+<div class="hud">
+  <div class="top">
+    <section class="card mission">
+      <p class="tag">Prototype · Matter · Level 1</p>
+      <h1>Tardi's crossing</h1>
+      <p>Get Tardi the tardigrade to the exit door, top right. A crystal wall of frozen argon is in the way.</p>
+      <div class="row">
+        <button id="hintBtn" class="alt">Hint</button>
+        <button id="restartBtn" class="alt">Restart</button>
+        <button id="soundBtn" class="alt">Sound on</button>
+      </div>
+    </section>
+    <section class="card read">
+      <div class="big" id="tK">60.0 K</div>
+      <div class="sub" id="tC">−213.2 °C</div>
+      <div class="pill" id="state">Solid</div>
+      <div class="therm" aria-hidden="true"><div class="tbar" id="tbar"><b id="tMark"></b></div><div class="tlab" id="tlab"></div></div>
+      <div class="ion">Ionized: <b id="ionPct">0%</b><div><i id="ionBar"></i></div></div>
+      <div class="hits">Hits: <b id="hitN">0</b> <span class="st" id="starPrev">★★★</span></div>
+      <div class="chip" id="chip" role="status"></div>
+    </section>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <div class="bottom">
+    <div class="bubble"><canvas id="bubble" width="300" height="300"></canvas><span id="bubbleCap">Up close: atoms locked by bonds</span></div>
+    <div class="card keys"><b>← →</b> walk · <b>↑</b> jump / swim / climb · <b>↓</b> hold to curl into a tun · <b>E</b> pull lever</div>
+    <div class="pads">
+      <div class="pad"><button data-k="left" aria-label="Left">◀</button><button data-k="right" aria-label="Right">▶</button></div>
+      <div class="pad"><button data-k="down">Curl</button><button data-k="use">Use</button><button data-k="up">Jump</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="mom" id="mom" role="status" aria-live="polite">
+  <div class="momHead"><h2 id="momTitle">Melting</h2><div class="momT"><b id="momK">83.8 K</b><span id="momC">−189.4 °C</span></div></div>
+  <div class="momSt" id="momSt"></div>
+  <div class="momBody"><div class="momPics"><canvas id="momA" width="152" height="152"></canvas>→<canvas id="momB" width="152" height="152"></canvas></div><p class="momWhy" id="momWhy"></p></div>
+  <div class="momFoot"><span id="momHint">Any key or tap closes this</span><div><i id="momBar"></i></div></div>
+</div>
+
+<dialog id="win">
+  <h2>Tardi made it!</h2>
+  <div class="bigstars" id="winStars">★★★</div>
+  <p id="winText"></p>
+  <div class="row"><button id="againBtn">Play again</button></div>
+</dialog>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+{
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+// ================= real argon physics =================
+const TM = 83.8, TB = 87.3, TMIN = 20, TMAX = 40000;
+const RATE = 0.6, LAT_MELT = 0.5, LAT_BOIL = 0.5 / 5.45, N_DENS = 2.45e25;
+function ionFrac(T) {
+  if (T < 2000) return 0;
+  const kT = 8.617e-5 * T, S = 2.415e21 * Math.pow(T, 1.5) * 11 * Math.exp(-15.76 / kT) / N_DENS;
+  return (-S + Math.sqrt(S * S + 4 * S)) / 2;
+}
+let T50; { let lo = 8000, hi = 40000; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; ionFrac(m) < 0.5 ? lo = m : hi = m; } T50 = (lo + hi) / 2; }
+
+// ================= room map (side view grid) =================
+const A = 0.7, COLS = 43, ROWS = 26, W = COLS * A, HT = ROWS * A, R = 0.33;
+const ci = (c, r) => r * COLS + c;
+const metal = new Uint8Array(COLS * ROWS);
+const fill = (c0, r0, c1, r1) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) metal[ci(c, r)] = 1; };
+fill(0, 0, 5, 9);      // start ledge, top y = 7.0
+fill(35, 19, 42, 19);  // exit ledge, top y = 14.0
+const LEDGE_TOP = 7.0, EXIT_TOP = 14.0;
+const DOOR = { c: 42, r0: 20, r1: 22 };
+const COL_X0 = 29 * A, COL_X1 = 35 * A;          // convection column above the hot plate
+const LADDER = { x0: 4.2, x1: 4.9, top: LEDGE_TOP + 0.3 };
+const levers = [
+  { id: 'burner', name: 'Burner', kind: 'heat', x: 0.85, y: LEDGE_TOP, on: false },
+  { id: 'freezer', name: 'Freezer', kind: 'cool', x: 3.45, y: LEDGE_TOP, on: false, lo: 1.8 },
+  { id: 'plate', name: 'Hot plate', kind: 'heat', x: 29.7, y: 7.4, on: false, wall: true, reach: 1.8 },
+  { id: 'master', name: 'Master freezer', kind: 'master', x: 25.6, y: EXIT_TOP, on: false },
+];
+const L = Object.fromEntries(levers.map(l => [l.id, l]));
+
+// ================= state =================
+const N = 340;
+let T, melt, boil, doorOpen, doorLift, hitsN, won, t0, hintI;
+const seen = {};
+const ice = new Int16Array(COLS * ROWS);
+const pos = new Float32Array(N * 2), vel = new Float32Array(N * 2), cell = new Int16Array(N);
+const phase = new Uint8Array(N), ion = new Uint8Array(N), ionRank = new Uint16Array(N);
+const epos = new Float32Array(N * 2), evel = new Float32Array(N * 2), col = new Float32Array(N * 3), zOff = new Float32Array(N);
+let nSolid = 0, nGas = 0;
+const tardi = { x: 0, y: 0, vx: 0, vy: 0, hw: 0.55, hh: 0.42, face: 1, ground: false, curl: false, inLiquid: false, hitCd: 0, walk: 0, flash: 0 };
+{ const idx = [...Array(N).keys()]; for (let i = N - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [idx[i], idx[j]] = [idx[j], idx[i]]; } idx.forEach((a, r) => ionRank[a] = r); }
+for (let i = 0; i < N; i++) zOff[i] = ((i * 37) % 7 - 3) * 0.07;
+
+function solidAt(c, r) {
+  if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return true;
+  const k = ci(c, r);
+  return metal[k] || ice[k] || (!doorOpen && c === DOOR.c && r >= DOOR.r0 && r <= DOOR.r1);
+}
+function boxHits(x, y, hw, hh, iceOnly) {
+  const c0 = Math.floor((x - hw) / A), c1 = Math.floor((x + hw - 1e-4) / A), r0 = Math.floor((y - hh) / A), r1 = Math.floor((y + hh - 1e-4) / A);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    if (iceOnly) { if (c >= 0 && c < COLS && r >= 0 && r < ROWS && ice[ci(c, r)]) return true; }
+    else if (solidAt(c, r)) return true;
+  }
+  return false;
+}
+
+function reset() {
+  T = 60; melt = 0; boil = 0; doorOpen = false; doorLift = 0; hitsN = 0; won = false; t0 = performance.now(); hintI = 0;
+  for (const k in seen) delete seen[k];
+  levers.forEach(l => l.on = false);
+  ice.fill(0); ion.fill(0);
+  let k = 0;
+  for (let c = 7; c <= 26; c++) for (let r = 0; r <= 16; r++, k++) {
+    const cc = ci(c, r); ice[cc] = k + 1; cell[k] = cc; phase[k] = 0;
+    pos[k * 2] = (c + 0.5) * A; pos[k * 2 + 1] = (r + 0.5) * A; vel[k * 2] = vel[k * 2 + 1] = 0;
+    col[k * 3] = 0.3; col[k * 3 + 1] = 0.69; col[k * 3 + 2] = 0.43;
+  }
+  nSolid = N; nGas = 0;
+  gateOn.fill(0); for (const k in momSeen) delete momSeen[k]; momQ = []; closeMoment(); chipT = 0; $('chip').classList.remove('on'); ts = 1;   // a new run: first-time cards again
+  respawn();
+  $('win').open && $('win').close();
+  toast('Get Tardi to the exit door, top right. The crystal wall is in the way. Levers change the temperature of the whole box.');
+}
+function respawn() { camX = follow ? clamp(2.15, viewW / 2 - 0.5, W - viewW / 2 + 0.5) : W / 2; Object.assign(tardi, { x: 2.15, y: LEDGE_TOP + 0.43, vx: 0, vy: 0, curl: false, hw: 0.55, hh: 0.42 }); }
+
+// ================= heat =================
+function heaterPower() {
+  const h = (L.burner.on ? 1 : 0) + (L.plate.on ? 1 : 0) - (L.freezer.on ? 1 : 0) - (L.master.on ? 1 : 0);
+  return clamp(h, -1, 1);
+}
+function heat(dt) {
+  const h = heaterPower(); if (!h) return;
+  const g = Math.exp(h * RATE * dt);
+  if (h > 0) {
+    if (T < TM) T = Math.min(TM, T * g);
+    else if (melt < 1) melt = Math.min(1, melt + h * LAT_MELT * dt);
+    else if (T < TB) T = Math.min(TB, T * g);
+    else if (boil < 1) boil = Math.min(1, boil + h * LAT_BOIL * dt);
+    else T = Math.min(TMAX, T * g);
+  } else {
+    if (T > TB) T = Math.max(TB, T * g);
+    else if (boil > 0) boil = Math.max(0, boil + h * LAT_BOIL * dt);
+    else if (T > TM) T = Math.max(TM, T * g);
+    else if (melt > 0) melt = Math.max(0, melt + h * LAT_MELT * dt);
+    else T = Math.max(TMIN, T * g);
+  }
+}
+const updraftOn = () => L.plate.on && boil >= 1 && heaterPower() > 0;
+const gasSpeed = () => 3 * Math.pow(Math.max(T, TB) / TB, 0.22);
+
+// ================= phase changes =================
+function pick(want, score) { let b = -1, bs = -Infinity; for (let i = 0; i < N; i++) if (phase[i] === want) { const s = score(i); if (s > bs) { bs = s; b = i; } } return b; }
+function freeCell(x, y) {
+  const c0 = Math.floor(x / A); let best = -1, bd = 1e9;
+  for (let r = 0; r < ROWS - 1; r++) for (let c = 0; c < COLS; c++) {
+    const dc = c - c0;
+    const k = ci(c, r); if (metal[k] || ice[k] || (c === DOOR.c && r >= DOOR.r0 && r <= DOOR.r1)) continue;
+    if (!(r === 0 || metal[ci(c, r - 1)] || ice[ci(c, r - 1)])) continue;
+    const d = r * 3 + Math.abs(dc) * 0.08;
+    if (d < bd) { bd = d; best = k; }
+  }
+  return best;
+}
+function syncPhases() {
+  const wantSolid = boil > 0 ? 0 : Math.round((1 - melt) * N), wantGas = Math.round(boil * N);
+  let guard = 40;
+  while (nSolid > wantSolid && guard--) {
+    const i = pick(0, i => pos[i * 2 + 1] + Math.random() * 0.4); ice[cell[i]] = 0; cell[i] = -1; phase[i] = 1;
+    vel[i * 2] = (Math.random() - 0.5) * 1.5; vel[i * 2 + 1] = 0; nSolid--;
+  }
+  while (nSolid < wantSolid && guard--) {
+    const i = pick(1, i => -pos[i * 2 + 1]); if (i < 0) break;
+    const k = freeCell(pos[i * 2], pos[i * 2 + 1]); if (k < 0) break;
+    ice[k] = i + 1; cell[i] = k; phase[i] = 0; nSolid++;
+  }
+  while (nGas < wantGas && guard--) {
+    const i = pick(1, i => pos[i * 2 + 1] + Math.random() * 0.3); if (i < 0) break;
+    phase[i] = 2; vel[i * 2 + 1] += 4; vel[i * 2] += (Math.random() - 0.5) * 4; nGas++;
+  }
+  while (nGas > wantGas && guard--) {
+    const i = pick(2, i => -pos[i * 2 + 1] + Math.random()); if (i < 0) break;
+    phase[i] = 1; ion[i] = 0; nGas--;
+  }
+}
+function syncIons(x) {
+  const ic = Math.round(x * N), es = gasSpeed() * 2.5;
+  for (let i = 0; i < N; i++) {
+    const on = phase[i] === 2 && ionRank[i] < ic ? 1 : 0;
+    if (on && !ion[i]) {
+      epos[i * 2] = pos[i * 2]; epos[i * 2 + 1] = pos[i * 2 + 1];
+      const a = Math.random() * 6.283; evel[i * 2] = Math.cos(a) * es; evel[i * 2 + 1] = Math.sin(a) * es;
+    }
+    ion[i] = on;
+  }
+}
+
+// ================= particle physics =================
+const HC = 0.8, HCOLS = Math.ceil(W / HC), HROWS = Math.ceil(HT / HC);
+const head = new Int32Array(HCOLS * HROWS), next = new Int32Array(N);
+const liqBonds = []; let tLiquidNear = 0;
+function hashOf(x, y) { return clamp(Math.floor(y / HC), 0, HROWS - 1) * HCOLS + clamp(Math.floor(x / HC), 0, HCOLS - 1); }
+function collideTiles(i, e) {
+  let x = pos[i * 2], y = pos[i * 2 + 1];
+  if (x < R) { x = R; vel[i * 2] = Math.abs(vel[i * 2]) * e; } else if (x > W - R) { x = W - R; vel[i * 2] = -Math.abs(vel[i * 2]) * e; }
+  if (y < R) { y = R; vel[i * 2 + 1] = Math.abs(vel[i * 2 + 1]) * e; } else if (y > HT - R) { y = HT - R; vel[i * 2 + 1] = -Math.abs(vel[i * 2 + 1]) * e; }
+  const c0 = Math.floor((x - R) / A), c1 = Math.floor((x + R) / A), r0 = Math.floor((y - R) / A), r1 = Math.floor((y + R) / A);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    if (!solidAt(c, r)) continue;
+    const bx = c * A, by = r * A, qx = clamp(x, bx, bx + A), qy = clamp(y, by, by + A);
+    let dx = x - qx, dy = y - qy; const d2 = dx * dx + dy * dy;
+    if (d2 >= R * R) continue;
+    if (d2 < 1e-10) {
+      const l = x - bx, rt = bx + A - x, bt = y - by, tp = by + A - y, m = Math.min(l, rt, bt, tp);
+      if (m === tp) { y = by + A + R; vel[i * 2 + 1] = Math.max(0, vel[i * 2 + 1]); }
+      else if (m === bt) { y = by - R; vel[i * 2 + 1] = Math.min(0, vel[i * 2 + 1]); }
+      else if (m === l) { x = bx - R; vel[i * 2] = Math.min(0, vel[i * 2]); }
+      else { x = bx + A + R; vel[i * 2] = Math.max(0, vel[i * 2]); }
+      continue;
+    }
+    const d = Math.sqrt(d2), nx = dx / d, ny = dy / d; x += nx * (R - d); y += ny * (R - d);
+    const vn = vel[i * 2] * nx + vel[i * 2 + 1] * ny;
+    if (vn < 0) { vel[i * 2] -= (1 + e) * vn * nx; vel[i * 2 + 1] -= (1 + e) * vn * ny; }
+  }
+  pos[i * 2] = x; pos[i * 2 + 1] = y;
+}
+function step(dt, collectBonds) {
+  const gs = gasSpeed(), up = updraftOn(), damp = Math.exp(-0.6 * dt);
+  for (let i = 0; i < N; i++) {
+    const p = phase[i], ix = i * 2;
+    if (p === 1) {
+      vel[ix + 1] -= 14 * dt; vel[ix] += (Math.random() - 0.5) * 14 * dt;
+      vel[ix] *= damp; vel[ix + 1] *= damp;
+    } else if (p === 2) {
+      if (up) {
+        const inCol = pos[ix] > COL_X0 && pos[ix] < COL_X1;
+        if (inCol) vel[ix + 1] += 14 * dt;
+        if (pos[ix + 1] > 15.5 && pos[ix] > COL_X0 - 2) vel[ix] += 7 * dt;
+      }
+      let s = Math.hypot(vel[ix], vel[ix + 1]);
+      if (s < 1e-3) { const a = Math.random() * 6.283; vel[ix] = Math.cos(a); vel[ix + 1] = Math.sin(a); s = 1; }
+      const tgt = gs * (ion[i] ? 1.15 : 1), f = 1 + (tgt / s - 1) * Math.min(1, 2 * dt);
+      vel[ix] *= f; vel[ix + 1] *= f;
+    }
+  }
+  head.fill(-1);
+  for (let i = 0; i < N; i++) if (phase[i]) { const h = hashOf(pos[i * 2], pos[i * 2 + 1]); next[i] = head[h]; head[h] = i; }
+  if (collectBonds) liqBonds.length = 0;
+  const D = 2 * R, D2 = D * D;
+  for (let i = 0; i < N; i++) {
+    const pi = phase[i]; if (!pi) continue;
+    const ix = i * 2, hx = clamp(Math.floor(pos[ix] / HC), 0, HCOLS - 1), hy = clamp(Math.floor(pos[ix + 1] / HC), 0, HROWS - 1);
+    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+      const gx = hx + ox, gy = hy + oy; if (gx < 0 || gy < 0 || gx >= HCOLS || gy >= HROWS) continue;
+      for (let j = head[gy * HCOLS + gx]; j >= 0; j = next[j]) {
+        if (j <= i) continue;
+        const pj = phase[j], jx = j * 2, dx = pos[jx] - pos[ix], dy = pos[jx + 1] - pos[ix + 1], d2 = dx * dx + dy * dy;
+        if (pi === 1 && pj === 1) {
+          if (d2 < 1.0 && d2 > D2) { const f = 3 * dt / Math.sqrt(d2); vel[ix] += dx * f; vel[ix + 1] += dy * f; vel[jx] -= dx * f; vel[jx + 1] -= dy * f; }
+          if (collectBonds && d2 < 0.62 && liqBonds.length < 1200) liqBonds.push(i, j);
+        }
+        if (d2 >= D2 || d2 < 1e-10) continue;
+        const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, ov = (D - d) * 0.5;
+        pos[ix] -= nx * ov; pos[ix + 1] -= ny * ov; pos[jx] += nx * ov; pos[jx + 1] += ny * ov;
+        const rv = (vel[jx] - vel[ix]) * nx + (vel[jx + 1] - vel[ix + 1]) * ny;
+        if (rv < 0) { const im = (pi === 2 && pj === 2 ? 1 : 0.55) * rv; vel[ix] += nx * im; vel[ix + 1] += ny * im; vel[jx] -= nx * im; vel[jx + 1] -= ny * im; }
+      }
+    }
+  }
+  const t = tardi, tr = t.curl ? 0.4 : 0.55;
+  tLiquidNear = 0;
+  for (let i = 0; i < N; i++) {
+    const p = phase[i]; if (!p) continue;
+    const ix = i * 2;
+    pos[ix] += vel[ix] * dt; pos[ix + 1] += vel[ix + 1] * dt;
+    collideTiles(i, p === 2 ? 1 : 0.05);
+    const dx = pos[ix] - t.x, dy = pos[ix + 1] - t.y, d2 = dx * dx + dy * dy;
+    if (p === 1 && d2 < 1.0) tLiquidNear++;
+    if (p === 2 && d2 < (tr + R) ** 2 && d2 > 1e-8) {
+      const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+      pos[ix] = t.x + nx * (tr + R); pos[ix + 1] = t.y + ny * (tr + R);
+      const rv = (vel[ix] - t.vx) * nx + (vel[ix + 1] - t.vy) * ny;
+      if (rv < 0) {
+        vel[ix] -= 2 * rv * nx; vel[ix + 1] -= 2 * rv * ny;
+        const k = t.curl ? 0.04 : 0.16; t.vx += rv * nx * k; t.vy += rv * ny * k;
+        if (!t.curl && -rv > 5.5) hurt('Ouch! A hot gas atom slammed into Tardi.', -nx, -ny, 0);
+      }
+    }
+    if (ion[i]) {
+      const es = gasSpeed() * 2.5;
+      evel[ix] += (Math.random() - 0.5) * es * 10 * dt; evel[ix + 1] += (Math.random() - 0.5) * es * 10 * dt;
+      const s = Math.hypot(evel[ix], evel[ix + 1]) || 1; evel[ix] *= es / s; evel[ix + 1] *= es / s;
+      epos[ix] += evel[ix] * dt; epos[ix + 1] += evel[ix + 1] * dt;
+      if (epos[ix] < 0.1 || epos[ix] > W - 0.1) { evel[ix] *= -1; epos[ix] = clamp(epos[ix], 0.1, W - 0.1); }
+      if (epos[ix + 1] < 0.1 || epos[ix + 1] > HT - 0.1) { evel[ix + 1] *= -1; epos[ix + 1] = clamp(epos[ix + 1], 0.1, HT - 0.1); }
+    }
+  }
+}
+
+// ================= Tardi =================
+const keys = { left: 0, right: 0, up: 0, down: 0, jumpP: 0, useP: 0 };
+function hurt(msg, nx, ny, power) {
+  const t = tardi; if (t.hitCd > 0 || won) return;
+  hitsN++; t.hitCd = 0.9; t.flash = 0.35; t.vx += nx * power; t.vy += ny * power;
+  sfx.hit(); toast(msg, 2500);
+}
+function moveTardi(dt) {
+  const t = tardi;
+  let dx = t.vx * dt, n = Math.max(1, Math.ceil(Math.abs(dx) / 0.08)), s = dx / n;
+  for (let k = 0; k < n; k++) {
+    if (!boxHits(t.x + s, t.y, t.hw, t.hh)) t.x += s;
+    else if (t.ground && !t.curl && !boxHits(t.x + s, t.y + 0.72, t.hw, t.hh)) { t.y += 0.72; t.x += s; }
+    else { t.vx = 0; break; }
+  }
+  let dy = t.vy * dt; n = Math.max(1, Math.ceil(Math.abs(dy) / 0.08)); s = dy / n;
+  for (let k = 0; k < n; k++) {
+    if (!boxHits(t.x, t.y + s, t.hw, t.hh)) t.y += s; else { t.vy = 0; break; }
+  }
+  t.ground = boxHits(t.x, t.y - 0.04, t.hw * 0.9, t.hh);
+}
+function updateTardi(dt) {
+  const t = tardi;
+  t.hitCd = Math.max(0, t.hitCd - dt); t.flash = Math.max(0, t.flash - dt);
+  if (keys.down && !t.curl) { t.curl = true; t.hw = t.hh = 0.38; }
+  if (!keys.down && t.curl && !boxHits(t.x, t.y + 0.05, 0.55, 0.42)) { t.curl = false; t.hw = 0.55; t.hh = 0.42; t.y += 0.05; }
+  t.inLiquid = tLiquidNear >= 3;
+  const inCol = updraftOn() && t.x > COL_X0 && t.x < COL_X1, top = updraftOn() && t.y > 15.2 && t.x > COL_X0;
+  let g = -22;
+  const move = won ? 0 : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  if (t.curl) {
+    t.vx *= Math.exp(-(t.ground ? 6 : 0.8) * dt);
+    if (inCol) { t.vy += (t.y < 16.4 ? 34 : 22) * dt; if (t.y < 14.2) t.vx += ((COL_X0 + COL_X1) / 2 - t.x) * 2 * dt; }
+    if (top) t.vx += 5 * dt;
+    if (t.inLiquid) { g = -5; t.vy *= Math.exp(-3 * dt); t.vx *= Math.exp(-3 * dt); }
+  } else {
+    if (move) t.face = move;
+    const onLadder = t.x > LADDER.x0 - 0.3 && t.x < LADDER.x1 + 0.3 && t.y < LADDER.top + 0.4 && keys.up && !t.inLiquid;
+    if (t.inLiquid) {
+      t.vx += (move * 1.8 - t.vx) * Math.min(1, 6 * dt); g = -4;
+      if (keys.up) t.vy += 13 * dt;
+      t.vy *= Math.exp(-3 * dt); t.vx *= Math.exp(-1 * dt);
+      if (keys.jumpP && t.vy > -1 && tLiquidNear < 6) t.vy = 7.2;
+    } else if (onLadder) {
+      t.vx += (move * 2 - t.vx) * Math.min(1, 8 * dt); t.vy = 3; g = 0;
+    } else {
+      t.vx += (move * 4.2 - t.vx) * Math.min(1, (t.ground ? 14 : 5) * dt);
+      if (keys.jumpP && t.ground) { t.vy = 8.6; sfx.jump(); }
+      if (inCol) t.vy += 12 * dt;
+    }
+    if (Math.abs(t.vx) > 0.2) t.walk += dt * Math.abs(t.vx) * (t.inLiquid ? 1.5 : 2.5);
+  }
+  t.vy = clamp(t.vy + g * dt, -14, 9);
+  moveTardi(dt);
+  if (boxHits(t.x, t.y, t.hw * 0.7, t.hh * 0.7, true)) {
+    hurt('Trapped! Tardi was inside the liquid when it froze. Back to the start ledge.', 0, 0, 0);
+    t.hitCd = 0; respawn(); once('trapTip', '');
+  }
+  if (keys.useP) useLever();
+  // plasma shocks
+  const x = boil >= 1 ? ionFrac(T) : 0;
+  if (!t.curl && x > 0.02 && Math.random() < dt * 2.2 * x) {
+    shockT = 0.15; const a = Math.random() * 6.283;
+    hurt('Zap! Charged plasma gave Tardi an electric shock. Curl up!', Math.cos(a), Math.abs(Math.sin(a)), 5);
+  }
+  if (doorOpen && !won && t.x + t.hw > DOOR.c * A - 0.1 && t.y > EXIT_TOP) win();
+}
+function nearLever() {
+  const t = tardi; let best = null, bd = 1e9;
+  for (const l of levers) { const d = Math.hypot(l.x - t.x, (l.y + 0.4) - t.y); if (d < (l.reach || 1.4) && d < bd) { bd = d; best = l; } }
+  return best;
+}
+// heating and cooling never run together: switching one side on switches the other side off, visibly
+const heats = l => l.kind === 'heat', cools = l => l.kind === 'cool' || l.kind === 'master';
+function useLever() {
+  const t = tardi, l = nearLever(); if (!l || t.curl || !t.ground || won) return;
+  setLever(l, !l.on);
+}
+function setLever(l, on) {
+  l.on = on; sfx.click();
+  if (!on) return;
+  const off = levers.filter(o => o.on && (heats(l) ? cools(o) : heats(o)));
+  off.forEach((o, k) => {
+    o.on = false; o.autoOff = 1.4;
+    o.el.classList.remove('autooff'); void o.el.offsetWidth; o.el.classList.add('autooff');
+    sfx.autoOff(0.07 + k * 0.12);
+  });
+  if (off.length) toast(`${off.map(o => o.name).join(' and ')} switched off: heating and cooling can't run at the same time.`, 3500);
+}
+
+
+// ================= three.js scene: glowing micro-world (visual language from prototype-look-glow.html) =================
+const small = Math.min(innerWidth, innerHeight) < 600;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DPR = Math.min(devicePixelRatio || 1, 2);
+const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+const RR = (a, b) => a + (b - a) * rnd();
+const sstep = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b);
+
+const canvas = $('stage');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(DPR);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(lin(0.0025, 0.017, 0.028), 0.016);
+const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 400);
+
+const U = { uTime: { value: 0 }, uTint: { value: lin(0.16, 1.5, 0.42) }, uScale: { value: 1 } };
+const fogU = () => THREE.UniformsUtils.clone(THREE.UniformsLib.fog);
+const GL = `
+uniform float fogDensity; uniform vec3 fogColor;
+float fogF(float d){ return 1.-exp(-fogDensity*fogDensity*d*d); }
+float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x), mix(h21(i+vec2(0.,1.)),h21(i+1.),f.x), f.y); }
+float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<4;i++){ v+=a*vn(p); p=p*2.03+17.1; a*=.5; } return v; }
+float caus(vec2 p, float t){
+  vec2 q=p+vec2(sin(p.y*1.7+t), cos(p.x*1.3-t*.8))*.55;
+  q+=vec2(sin(q.y*2.6-t*1.1), cos(q.x*2.2+t*.7))*.35;
+  float v=sin(q.x*2.8)*sin(q.y*2.8);
+  return pow(1.-abs(v), 7.);
+}`;
+// book state colours (HDR so they bloom): solid green, liquid yellow, gas red, plasma pink
+const SC = [lin(0.16, 1.5, 0.42), lin(1.8, 0.98, 0.04), lin(1.9, 0.2, 0.14), lin(1.8, 0.26, 1.15)];
+const TINT = { cold: lin(0.3, 0.9, 1.6), solid: SC[0], liquid: SC[1], gas: SC[2], plasma: SC[3] };
+
+// background gradient
+{
+  const m = new THREE.ShaderMaterial({
+    depthWrite: false, depthTest: false, uniforms: { uTime: U.uTime, uTint: U.uTint, ...fogU() }, fog: false,
+    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,.9999,1.); }`,
+    fragmentShader: GL + `uniform float uTime; uniform vec3 uTint; varying vec2 vUv;
+    void main(){ float y=vUv.y;
+      vec3 top=vec3(.0015,.006,.018), mid=vec3(.003,.022,.034), bot=vec3(.001,.006,.01);
+      vec3 c=mix(bot,mid,smoothstep(0.,.5,y)); c=mix(c,top,smoothstep(.5,1.,y));
+      c+=vec3(.012,.07,.085)*exp(-2.6*length((vUv-vec2(.22,1.08))*vec2(1.3,1.)));
+      c+=uTint*.012*exp(-6.*pow(y-.42,2.));
+      c*=.85+.3*fbm(vUv*vec2(4.,2.5)+vec2(uTime*.01,0.));
+      gl_FragColor=vec4(c,1.); }`
+  });
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); bg.frustumCulled = false; bg.renderOrder = -10; scene.add(bg);
+}
+
+// lights
+scene.add(new THREE.HemisphereLight(lin(0.08, 0.3, 0.38), lin(0.005, 0.01, 0.015), 0.42));
+const sun = new THREE.DirectionalLight(lin(0.55, 0.9, 1.0), 2.2); sun.position.set(-12, 30, 14); scene.add(sun);
+const atomLight = new THREE.PointLight(0xffffff, 10, 0, 1.6); atomLight.position.set(12, 6, 3.5); scene.add(atomLight);
+const tardiLight = new THREE.PointLight(lin(0.6, 0.95, 1), 4, 0, 2); scene.add(tardiLight);
+const doorLight = new THREE.PointLight(lin(0.2, 0.8, 0.9), 6, 0, 2); doorLight.position.set(29.2, 15.4, 1.2); scene.add(doorLight);
+const plateLight = new THREE.PointLight(lin(1, 0.45, 0.1), 0, 0, 2); plateLight.position.set((COL_X0 + COL_X1) / 2, 1, 2); scene.add(plateLight);
+const burnLight = new THREE.PointLight(lin(1, 0.45, 0.1), 0, 0, 2); burnLight.position.set(W / 2, 0.5, 3); scene.add(burnLight);
+
+// rock material: MeshStandard + fbm bump, caustics, fresnel rim, glowing moss and specks
+function rockMat({ caus = 1, rim = 1, speck = 1, base = [0.03, 0.045, 0.055] } = {}) {
+  const m = new THREE.MeshStandardMaterial({ color: lin(...base), roughness: 0.72, metalness: 0.15 });
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { uTime: U.uTime, uTint: U.uTint, uCaus: { value: caus }, uRimK: { value: rim }, uSpeck: { value: speck } });
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz; vWN=normalize(mat3(modelMatrix)*objectNormal);');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; uniform float uTime,uCaus,uRimK,uSpeck; uniform vec3 uTint;\n' +
+        GL.replace('uniform float fogDensity; uniform vec3 fogColor;', '').replace(/float fogF[^\n]*\n/, '') + `
+        vec3 bumpN(vec3 sp, vec3 sn, float h, float k){
+          vec3 sx=dFdx(sp), sy=dFdy(sp); vec3 r1=cross(sy,sn), r2=cross(sn,sx); float det=dot(sx,r1);
+          vec2 dh=vec2(dFdx(h),dFdy(h))*k; return normalize(abs(det)*sn-sign(det)*(dh.x*r1+dh.y*r2)); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec3 nGeo=normal;
+        vec2 rq=vec2(vWP.x+vWP.z*.7, vWP.y-vWP.z*.5);
+        float hgt=fbm(rq*.9)+.45*fbm(rq*2.7+3.);
+        normal=bumpN(-vViewPosition, normal, hgt, .9);
+        diffuseColor.rgb*=.35+1.1*smoothstep(.35,1.1,hgt);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        vec3 Vd=normalize(vViewPosition);
+        float fr=pow(1.-clamp(dot(nGeo,Vd),0.,1.),3.5);
+        float up=clamp(vWN.y,0.,1.);
+        float c1=caus(vWP.xz*.55+vec2(0.,vWP.y*.1),uTime*.55)*.9+caus(vWP.xz*1.15+7.,uTime*.8)*.45;
+        float c2=caus(vWP.xy*.42,uTime*.45);
+        vec3 cc=vec3(.16,.62,.66)+uTint*.18;
+        float cm=smoothstep(.3,.9,fbm(vWP.xz*.25+uTime*.02));
+        totalEmissiveRadiance+=cc*(c1*up*up*.22*(.35+cm)+c2*(1.-up)*.012)*uCaus;
+        totalEmissiveRadiance+=(vec3(.04,.36,.44)+uTint*.06)*fr*uRimK;
+        float moss=smoothstep(.56,.74,fbm(vWP.xz*.7+vWP.y*.25+11.))*smoothstep(.45,.9,vWN.y);
+        totalEmissiveRadiance+=vec3(.06,.55,.5)*moss*(.18+.08*sin(uTime*.9+vWP.x*.7))*uSpeck;
+        float sp=vn(vWP.xy*1.9+vWP.z*1.3+vec2(0.,vWP.x*.4)); sp=smoothstep(.93,.985,sp)*(.55+.45*sin(uTime*1.3+vWP.x*3.1));
+        totalEmissiveRadiance+=vec3(.25,1.1,1.2)*sp*uSpeck*.6;`);
+  };
+  return m;
+}
+function hash3(x, y, z) { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); }
+function vnoise(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  let xf = x - xi, yf = y - yi, zf = z - zi; xf = xf * xf * (3 - 2 * xf); yf = yf * yf * (3 - 2 * yf); zf = zf * zf * (3 - 2 * zf);
+  const l = (a, b, k) => a + (b - a) * k, c = (i, j, k) => hash3(xi + i, yi + j, zi + k);
+  return l(l(l(c(0, 0, 0), c(1, 0, 0), xf), l(c(0, 1, 0), c(1, 1, 0), xf), yf), l(l(c(0, 0, 1), c(1, 0, 1), xf), l(c(0, 1, 1), c(1, 1, 1), xf), yf), zf);
+}
+const fbm3 = (x, y, z) => vnoise(x, y, z) * 0.55 + vnoise(x * 2.1, y * 2.1, z * 2.1) * 0.3 + vnoise(x * 4.3, y * 4.3, z * 4.3) * 0.15;
+// organic rock: superellipsoid blob + fbm displacement. flat* faces are pressed onto the collision boundary,
+// so the drawn rock matches the tiles the physics uses (walkable tops stay exactly where Tardi stands).
+function blobRock(c, h, seed, { p = 0.45, disp = 0.5, flatTop = null, flatBot = null, flatL = null, flatR = null, detail = 5 } = {}) {
+  let g = new THREE.IcosahedronGeometry(1, detail);
+  g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g, 1e-4);
+  const a = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < a.count; i++) {
+    v.fromBufferAttribute(a, i).normalize();
+    let x = Math.sign(v.x) * Math.pow(Math.abs(v.x), p) * h[0] + c[0];
+    let y = Math.sign(v.y) * Math.pow(Math.abs(v.y), p) * h[1] + c[1];
+    let z = Math.sign(v.z) * Math.pow(Math.abs(v.z), p) * h[2] + c[2];
+    const d = (fbm3(x * 0.32 + seed, y * 0.32, z * 0.32) - 0.5) * 2 * disp + (fbm3(x * 1.1, y * 1.1 + seed, z * 1.1) - 0.5) * disp * 0.45;
+    x += v.x * d; y += v.y * d * (flatTop !== null && v.y > 0.3 ? 0.15 : 1); z += v.z * d;
+    if (flatTop !== null && y > flatTop) y = flatTop + (y - flatTop) * 0.08;
+    if (flatBot !== null && y < flatBot) y = flatBot + (y - flatBot) * 0.08;
+    if (flatL !== null && x < flatL) x = flatL + (x - flatL) * 0.1;
+    if (flatR !== null && x > flatR) x = flatR + (x - flatR) * 0.1;
+    a.setXYZ(i, x, y, z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+const rockFG = rockMat(), rockBG = rockMat({ caus: 0.5, rim: 1.5, speck: 0.8 });
+const DET = small ? 4 : 5;
+const rockGeos = [
+  blobRock([-4, 10, -1.6], [4.05, 13.5, 3], 1, { disp: 0.9, flatR: 0, detail: DET }),                                     // left wall
+  blobRock([1.85, 2.9, -0.6], [2.55, 4.25, 1.95], 2, { disp: 0.75, flatTop: LEDGE_TOP, flatR: 6 * A + 0.02, p: 0.42, detail: DET }), // start ledge
+  blobRock([W + 4, 10, -1.6], [4.05, 13.5, 3], 3, { disp: 0.9, flatL: W, detail: DET }),                                  // right wall
+  blobRock([27.3, 13.45, -0.55], [3.05, 0.66, 1.9], 4, { disp: 0.3, flatTop: EXIT_TOP, flatL: 35 * A - 0.05, flatBot: 12.85, p: 0.5, detail: DET }), // exit shelf
+  blobRock([4, HT + 4.4, -2], [12, 5, 4], 5, { disp: 1.6, p: 0.7, flatBot: HT, detail: DET }),                            // ceiling
+  blobRock([17, HT + 4.6, -3], [9, 5, 4], 14, { disp: 1.6, p: 0.7, flatBot: HT, detail: DET }),
+  blobRock([28, HT + 4.2, -2], [10, 5, 4], 15, { disp: 1.6, p: 0.7, flatBot: HT, detail: DET }),
+];
+for (const g of rockGeos) scene.add(new THREE.Mesh(g, rockFG));
+for (const g of [
+  blobRock([-13, 5, -18], [9, 9, 3], 6, { disp: 2.2, p: 0.8, detail: 4 }),
+  blobRock([44, 6, -20], [9, 10, 3], 8, { disp: 2.2, p: 0.8, detail: 4 }),
+  blobRock([-20, 0, -46], [22, 12, 5], 9, { disp: 4, p: 0.9, detail: 4 }),
+  blobRock([16, -2, -52], [20, 9, 5], 12, { disp: 4, p: 0.9, detail: 4 }),
+  blobRock([50, 1, -48], [22, 14, 5], 13, { disp: 4, p: 0.9, detail: 4 }),
+  blobRock([33, 2, -12], [2.2, 5.5, 2], 7, { disp: 0.8, p: 0.7, detail: 3 }),
+  blobRock([27.5, 5.5, -9], [1.8, 8, 1.4], 16, { disp: 0.7, p: 0.6, detail: 3 }),                                        // pillar far behind the exit shelf, fogged
+  blobRock([-7, -3.2, 11], [8, 3.6, 2.4], 10, { disp: 1, p: 0.8, detail: 4 }),
+  blobRock([37, -3.6, 12], [8, 3.4, 2.4], 11, { disp: 1, p: 0.8, detail: 4 }),
+]) scene.add(new THREE.Mesh(g, rockBG));
+// seabed floor with caustics (flat at y≈0 along the play plane)
+{
+  const g = new THREE.PlaneGeometry(170, 110, small ? 90 : 150, small ? 60 : 100);
+  g.rotateX(-Math.PI / 2); g.translate(15, 0, -35);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i);
+    const near = sstep(3, 16, Math.abs(z + 0.5) + Math.max(0, -x) * 0.3 + Math.max(0, x - W) * 0.3);
+    let h = (fbm3(x * 0.07, z * 0.07, 3) - 0.45) * 9 * near + (fbm3(x * 0.6, z * 0.6, 1) - 0.5) * 0.35 * Math.max(near, 0.3);
+    h -= Math.max(0, z - 3) * 0.28;
+    p.setY(i, Math.min(h, 7) - 0.14);
+  }
+  g.computeVertexNormals();
+  scene.add(new THREE.Mesh(g, rockMat({ caus: 1.3, rim: 0.6 })));
+}
+// glowing crystal shards on the seabed, behind the play plane (one instanced draw)
+{
+  const spots = [];
+  const cl = [[-7, -8, 7], [16.5, -7, 8], [25, -10, 8], [8, -12, 6], [36, -9, 8], [13, -19, 10], [-12, -20, 8], [44, -18, 8], [27, -24, 10], [-1.2, 4.4, 4], [34, 4.8, 4]];
+  for (const [cx, cz, n] of cl) for (let i = 0; i < n * (small ? 0.6 : 1); i++) spots.push([cx + RR(-2.4, 2.4), cz + RR(-1.4, 1.4), cz > 0 ? 0.5 : 1 + Math.max(0, -cz - 10) * 0.08]);
+  const gb = new THREE.CylinderGeometry(1, 1.1, 0.78, 6, 1, true); gb.translate(0, 0.39, 0);
+  const gt = new THREE.ConeGeometry(1, 0.22, 6, 1, true); gt.translate(0, 0.89, 0);
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uTime: U.uTime, uTint: U.uTint, ...fogU() }, fog: true,
+    vertexShader: GL + `varying float vH, vF, vS; varying vec3 vN, vV;
+      void main(){ vec4 wp=modelMatrix*instanceMatrix*vec4(position,1.); vec4 mv=viewMatrix*wp; vH=position.y; vS=fract(float(gl_InstanceID)*.618);
+        vN=normalize(normalMatrix*mat3(instanceMatrix)*normal); vV=-mv.xyz; vF=fogF(-mv.z); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: GL + `uniform float uTime; uniform vec3 uTint; varying float vH, vF, vS; varying vec3 vN, vV;
+      void main(){ float ndv=clamp(abs(dot(normalize(vN),normalize(vV))),0.,1.), fr=pow(1.-ndv,2.), h=clamp(vH,0.,1.);
+        vec3 glow=mix(vec3(.08,.95,.85), uTint*.6, .2)*(.75+.25*sin(uTime*1.2+vS*20.));
+        vec3 c=vec3(.006,.016,.024)*(.5+ndv)+glow*(pow(h,6.)*1.4+fr*.08*h*h+.01*h);
+        gl_FragColor=vec4(mix(c,fogColor,vF),1.); }`
+  });
+  const sh = new THREE.InstancedMesh(mergeGeometries([gb.toNonIndexed(), gt.toNonIndexed()]), m, spots.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+  spots.forEach(([x, z, k], i) => {
+    const h = RR(0.9, 3.8) * k, r = RR(0.14, 0.32) * k;
+    Q.setFromEuler(E.set(RR(-0.3, 0.3), RR(0, 6), RR(-0.35, 0.35)));
+    M.compose(new THREE.Vector3(x, -0.4, z), Q, new THREE.Vector3(r, h, r)); sh.setMatrixAt(i, M);
+  });
+  scene.add(sh);
+}
+
+// points material (halos, bokeh, dust, electrons)
+function pointsMat(shape, mode = 0) {
+  return new THREE.ShaderMaterial({
+    defines: { SHAPE: shape, MODE: mode },
+    uniforms: { uTime: U.uTime, uTint: U.uTint, uScale: U.uScale, ...fogU() },
+    fog: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: GL + `
+    uniform float uTime, uScale; uniform vec3 uTint;
+    attribute vec3 aCol; attribute float aSize, aA, aSeed;
+    varying vec3 vCol; varying float vA;
+    void main(){
+      vec3 p=position; vec3 col=aCol; float a=aA;
+      #if MODE==1
+        p.y=mod(p.y+uTime*(.06+aSeed*.14)+4., 30.)-4.;
+        p.x+=sin(uTime*.11+aSeed*31.)*1.1; p.z+=cos(uTime*.09+aSeed*17.)*.8;
+        a*=.55+.45*sin(uTime*(1.+aSeed*2.)+aSeed*50.);
+      #elif MODE==2
+        p.x+=sin(uTime*.05+aSeed*10.)*3.; p.y+=sin(uTime*.07+aSeed*7.)*1.4;
+        col=mix(aCol,uTint*.6,.4);
+      #endif
+      vec4 mv=modelViewMatrix*vec4(p,1.);
+      gl_Position=projectionMatrix*mv;
+      gl_PointSize=min(aSize*uScale/-mv.z, 480.);
+      vCol=col; vA=a*(1.-fogF(-mv.z));
+    }`,
+    fragmentShader: `
+    varying vec3 vCol; varying float vA;
+    void main(){
+      float r=length(gl_PointCoord*2.-1.); if(r>1.) discard;
+      #if SHAPE==0
+        float a=exp(-r*r*5.)*(1.-r);
+      #elif SHAPE==1
+        float a=smoothstep(1.,.8,r)*(.65+.35*smoothstep(.5,.95,r));
+      #else
+        float a=(exp(-r*r*16.)+exp(-r*r*3.5)*.2)*(1.-r)*(1.-r);
+      #endif
+      gl_FragColor=vec4(vCol*a*vA,1.);
+    }`
+  });
+}
+function pointsGeo(n) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aSeed', new THREE.BufferAttribute(new Float32Array(n), 1));
+  return g;
+}
+function addPoints(g, m, order = 0, parent = scene) { const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = order; parent.add(p); return p; }
+// dust motes (GPU-animated)
+{
+  const n = small ? 1400 : 3600, g = pointsGeo(n), a = g.attributes;
+  for (let i = 0; i < n; i++) {
+    a.position.setXYZ(i, RR(-22, 52), RR(-4, 26), RR(-30, 18));
+    const c = RR(0.35, 1); a.aCol.setXYZ(i, 0.55 * c, 0.9 * c, 1.0 * c);
+    a.aSize.setX(i, RR(0.035, 0.1)); a.aA.setX(i, RR(0.4, 1)); a.aSeed.setX(i, rnd());
+  }
+  addPoints(g, pointsMat(2, 1), 2);
+}
+// out-of-focus background atoms drifting in the fog
+{
+  const n = small ? 70 : 140, g = pointsGeo(n), a = g.attributes;
+  for (let i = 0; i < n; i++) {
+    a.position.setXYZ(i, RR(-30, 60), RR(-2, 24), RR(-48, -9));
+    const s = SC[(rnd() * 4) | 0]; a.aCol.setXYZ(i, s.r * .7, s.g * .7, s.b * .7);
+    a.aSize.setX(i, RR(0.25, 1.1)); a.aA.setX(i, RR(0.12, 0.4)); a.aSeed.setX(i, rnd());
+  }
+  addPoints(g, pointsMat(1, 2), 1);
+}
+// foreground motes drifting past the lens
+const fgM = { n: small ? 4 : 7, d: [] };
+{
+  fgM.g = pointsGeo(fgM.n); const a = fgM.g.attributes;
+  for (let i = 0; i < fgM.n; i++) {
+    fgM.d.push({ x: RR(0, 1), y: RR(-0.45, 0.45), z: RR(22, 32), v: RR(0.012, 0.03) });
+    a.aCol.setXYZ(i, 0.35, 0.85, 0.95); a.aSize.setX(i, RR(0.3, 0.7)); a.aA.setX(i, RR(0.12, 0.25)); a.aSeed.setX(i, rnd());
+  }
+  addPoints(fgM.g, pointsMat(0, 0), 9);
+}
+// light shafts
+{
+  const geos = [], defs = [[-1, 7, -3, 3.5], [5, 12, -7, 5], [11, 19, -15, 4], [-8, 15, -22, 6], [17, 9, -5, 2.4], [24, 20, -26, 7], [2, 5, 4, 2.2]];
+  defs.forEach(([x, len, z, wd], i) => {
+    const g = new THREE.PlaneGeometry(wd, 34, 1, 1); g.translate(0, -17, 0); g.rotateZ(0.36); g.translate(x + 2, 25, z);
+    g.setAttribute('aSeed', new THREE.BufferAttribute(new Float32Array(4).fill(i * 0.173 + 0.1), 1)); geos.push(g);
+  });
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uTime: U.uTime, uTint: U.uTint, ...fogU() }, fog: true,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: GL + `attribute float aSeed; varying vec2 vUv; varying float vSeed, vFog;
+      void main(){ vUv=uv; vSeed=aSeed; vec4 mv=modelViewMatrix*vec4(position,1.); vFog=fogF(-mv.z)*.55; gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: GL + `uniform float uTime; uniform vec3 uTint; varying vec2 vUv; varying float vSeed, vFog;
+      void main(){ float x=vUv.x, y=vUv.y;
+        float edge=smoothstep(0.,.45,x)*smoothstep(1.,.55,x);
+        float n=fbm(vec2(x*4.+vSeed*20., y*2.2-uTime*.035+vSeed*5.));
+        float a=edge*pow(y,1.4)*(.25+1.1*n*n)*(.7+.3*sin(uTime*.3+vSeed*30.));
+        gl_FragColor=vec4((vec3(.05,.17,.19)+uTint*.012)*a*(1.-vFog),1.); }`
+  });
+  const mesh = new THREE.Mesh(mergeGeometries(geos), m); mesh.renderOrder = 3; scene.add(mesh);
+}
+
+// heat glows: burner/freezer wash from the floor, hot plate vents, convection column
+const heatU = { uTime: U.uTime, uCol: { value: lin(0, 0, 0) }, ...fogU() };
+{
+  const g = new THREE.PlaneGeometry(W, HT); g.translate(W / 2, HT / 2, -1.3);
+  const m = new THREE.ShaderMaterial({
+    uniforms: heatU, fog: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: GL + `varying vec2 vW; varying float vF; void main(){ vW=position.xy; vec4 mv=modelViewMatrix*vec4(position,1.); vF=fogF(-mv.z); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: GL + `uniform float uTime; uniform vec3 uCol; varying vec2 vW; varying float vF;
+      void main(){ float k=exp(-vW.y*.32)*(.75+.25*fbm(vW*.4+vec2(0.,-uTime*.3)));
+        gl_FragColor=vec4(uCol*k*.16*(1.-vF),1.); }`
+  });
+  const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 1; scene.add(mesh);
+}
+const plateU = { uTime: U.uTime, uHeat: { value: 0 }, ...fogU() };
+{
+  scene.add(new THREE.Mesh(blobRock([(COL_X0 + COL_X1) / 2, -0.12, 0], [(COL_X1 - COL_X0) / 2, 0.2, 1.05], 21, { disp: 0.05, flatTop: 0.03, p: 0.3, detail: 4 }), rockMat({ rim: 1.4, speck: 0.3, base: [0.05, 0.04, 0.04] })));
+  const g = new THREE.PlaneGeometry(COL_X1 - COL_X0, 0.3); g.translate((COL_X0 + COL_X1) / 2, -0.1, 1.1);
+  const m = new THREE.ShaderMaterial({
+    uniforms: plateU, fog: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: GL + `varying vec2 vW, vUv; varying float vF; void main(){ vUv=uv; vW=position.xy; vec4 mv=modelViewMatrix*vec4(position,1.); vF=fogF(-mv.z); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: GL + `uniform float uTime, uHeat; varying vec2 vW, vUv; varying float vF;
+      void main(){ float cr=pow(1.-abs(sin(vW.x*3.1+fbm(vW*2.)*3.)),8.); float e=smoothstep(0.,.08,vUv.x)*smoothstep(1.,.92,vUv.x);
+        vec3 c=vec3(1.8,.55,.08)*(cr*.9+.25)*(.8+.2*sin(uTime*3.+vW.x*2.))*e;
+        gl_FragColor=vec4(c*uHeat*(1.-vF),1.); }`
+  });
+  scene.add(new THREE.Mesh(g, m));
+}
+const colU = { uTime: U.uTime, uA: { value: 0 }, ...fogU() };
+{
+  const g = new THREE.PlaneGeometry(COL_X1 - COL_X0 + 0.6, HT); g.translate((COL_X0 + COL_X1) / 2, HT / 2, -0.9);
+  const m = new THREE.ShaderMaterial({
+    uniforms: colU, fog: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: GL + `varying vec2 vUv, vW; varying float vF; void main(){ vUv=uv; vW=position.xy; vec4 mv=modelViewMatrix*vec4(position,1.); vF=fogF(-mv.z); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: GL + `uniform float uTime, uA; varying vec2 vUv, vW; varying float vF;
+      void main(){ float x=vUv.x, edge=smoothstep(0.,.25,x)*smoothstep(1.,.75,x);
+        float n=fbm(vec2(vW.x*1.6, vW.y*.55-uTime*1.4)), s=pow(n,2.2)*1.6;
+        float rise=pow(1.-abs(sin(vW.y*1.3-uTime*3.+vW.x*.4)),14.)*.35;
+        vec3 c=mix(vec3(1.9,.5,.1),vec3(1.9,.2,.14),vUv.y)*(edge*(.1+.22*s+rise*1.6)*(1.-vUv.y*.4));
+        c+=vec3(1.4,.4,.1)*(exp(-x*40.)+exp(-(1.-x)*40.))*.08;
+        c+=vec3(1.6,.45,.1)*exp(-vW.y*1.2)*edge*.15;
+        gl_FragColor=vec4(c*uA*(1.-vF),1.); }`
+  });
+  const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 2; scene.add(mesh);
+}
+
+// ladder: dark stalks with glowing rungs
+{
+  const stalk = rockMat({ rim: 2.2, speck: 0.4, caus: 0.4 });
+  for (const lx of [LADDER.x0 + 0.06, LADDER.x1 - 0.06]) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, LEDGE_TOP, 7), stalk); s.position.set(lx, LEDGE_TOP / 2, 0.65); scene.add(s); }
+  const rungMat = new THREE.MeshBasicMaterial({ color: lin(0.12, 0.75, 0.68) });
+  for (let y = 0.4; y < LEDGE_TOP; y += 0.6) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, LADDER.x1 - LADDER.x0, 6), rungMat); r.rotation.z = Math.PI / 2; r.position.set((LADDER.x0 + LADDER.x1) / 2, y, 0.65); scene.add(r); }
+}
+
+// exit: portal membrane in the right wall + electrodes
+const DOOR_P = new THREE.Vector3(DOOR.c * A + 0.1, (DOOR.r0 + DOOR.r1 + 1) / 2 * A, -0.3);
+const doorU = { uTime: U.uTime, uOpen: { value: 0 }, uGlow: { value: lin(0.15, 0.75, 0.85) }, ...fogU() };
+{
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.22, 18, 56), rockMat({ rim: 1.6 })); ring.position.copy(DOOR_P); scene.add(ring);
+  const mem = new THREE.Mesh(new THREE.CircleGeometry(0.9, 56), new THREE.ShaderMaterial({
+    uniforms: doorU, fog: true,
+    vertexShader: GL + `varying vec2 vUv; varying float vF; void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.); vF=fogF(-mv.z); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: GL + `uniform float uTime, uOpen; uniform vec3 uGlow; varying vec2 vUv; varying float vF;
+      void main(){ vec2 p=vUv*2.-1.; float r=length(p), a=atan(p.y,p.x);
+        float veins=pow(1.-abs(sin(a*6.+r*5.-uTime*.5+fbm(p*2.5+uTime*.05)*4.)),10.);
+        vec3 c=vec3(.006,.02,.03)+uGlow*veins*.35*(1.-r*.4)+uGlow*exp(-(1.-r)*9.)*.9;
+        float hr=uOpen*.85; float hole=smoothstep(hr,hr-.14,r);
+        c=mix(c,uGlow*(2.2-1.2*r)+vec3(.6),hole*step(.01,uOpen));
+        gl_FragColor=vec4(mix(c,fogColor,vF),1.); }`
+  }));
+  mem.position.copy(DOOR_P).add(new THREE.Vector3(0, 0, -0.05)); scene.add(mem);
+}
+const doorRim = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.035, 8, 64), new THREE.MeshBasicMaterial({ color: lin(0.4, 2, 2.2) }));
+doorRim.position.copy(DOOR_P).add(new THREE.Vector3(0, 0, 0.12)); scene.add(doorRim);
+const ELX = [26.75, 28.15], orbs = [], orbMat = new THREE.MeshBasicMaterial({ color: lin(2, 1.1, 0.45) }), ringMat = new THREE.MeshBasicMaterial({ color: lin(1.6, 0.9, 0.35) });
+for (const ex of ELX) {
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.16, 1.15, 10), rockMat({ rim: 2, speck: 0 })); post.position.set(ex, EXIT_TOP + 0.55, 0.2); scene.add(post);
+  for (const y of [0.35, 0.7]) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.13 - y * 0.04, 0.022, 6, 24), ringMat); t.rotation.x = Math.PI / 2; t.position.set(ex, EXIT_TOP + y, 0.2); scene.add(t); }
+  const o = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 14), orbMat); o.position.set(ex, EXIT_TOP + 1.25, 0.2); scene.add(o); orbs.push(o.position);
+}
+
+// levers: rock pedestal, metal stick, glowing knob (heat orange, cool blue)
+for (const l of levers) {
+  const g = new THREE.Group(); g.position.set(l.wall ? W - 0.35 : l.x, l.y, 0.5);
+  const tint = l.kind === 'heat' ? lin(2.4, 0.85, 0.2) : l.kind === 'cool' ? lin(0.35, 1.25, 2.6) : lin(0.55, 0.65, 2.9);
+  const base = new THREE.Mesh(l.wall ? blobRock([0, 0, 0], [0.26, 0.5, 0.4], 30 + l.x, { disp: 0.08, detail: 3, flatR: 0.3 }) : blobRock([0, 0.12, 0], [0.45, 0.3, 0.4], 30 + l.x, { disp: 0.08, detail: 3, flatTop: 0.36, flatBot: 0.01 }), rockFG);
+  g.add(base);
+  const pivot = new THREE.Group(); pivot.position.y = l.wall ? 0 : 0.36; g.add(pivot);
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.62, 10), new THREE.MeshStandardMaterial({ color: lin(0.25, 0.4, 0.45), metalness: 0.6, roughness: 0.35 })); stick.position.y = 0.31; pivot.add(stick);
+  const knobMat = new THREE.MeshBasicMaterial({ color: tint.clone().multiplyScalar(0.25) });
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 14), knobMat); knob.position.y = 0.66; pivot.add(knob);
+  const hg = pointsGeo(1); hg.attributes.position.setXYZ(0, 0, 0.66, 0); hg.attributes.aCol.setXYZ(0, tint.r, tint.g, tint.b); hg.attributes.aSize.setX(0, 2.2);
+  addPoints(hg, pointsMat(0, 0), 6, pivot);
+  if (l.wall) pivot.rotation.z = Math.PI / 2;
+  l.pivot = pivot; l.knobMat = knobMat; l.tint = tint; l.halo = hg.attributes.aA;
+  scene.add(g);
+}
+
+// atoms: fresnel orbs + halos + deeper lattice planes for solids
+const atomMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: U.uTime, uWet: { value: 0 }, ...fogU() }, fog: true,
+  vertexShader: GL + `varying vec3 vN, vV, vC, vO; varying float vD;
+    void main(){ vec4 mv=viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);
+      vN=normalize(normalMatrix*mat3(instanceMatrix)*normal); vV=-mv.xyz; vC=instanceColor; vO=normal; vD=-mv.z;
+      gl_Position=projectionMatrix*mv; }`,
+  fragmentShader: GL + `uniform float uTime, uWet; varying vec3 vN, vV, vC, vO; varying float vD;
+    void main(){ vec3 N=normalize(vN), V=normalize(vV);
+      float ndv=clamp(dot(N,V),0.,1.), fr=pow(1.-ndv,2.2), core=pow(ndv,2.4);
+      float sw=vn(vO.xy*2.6+vec2(uTime*.7,vC.r*9.))*.5+.5;
+      vec3 col=vC*(.12+.95*core*(.7+.5*sw))+mix(vC,vec3(1.),.3)*fr*1.5;
+      vec3 L=normalize(vec3(-.45,.75,.5)), H=normalize(L+V);
+      col+=vec3(1.,.95,.8)*pow(max(dot(N,H),0.),60.)*.3;
+      gl_FragColor=vec4(mix(col,fogColor,fogF(vD)),1.); }`
+});
+const atoms = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), atomMat, N);
+atoms.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+atoms.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage);
+atoms.frustumCulled = false; atoms.renderOrder = 4; scene.add(atoms);
+const halosG = pointsGeo(N); addPoints(halosG, pointsMat(0, 0), 5);
+const backG = pointsGeo(N * 2); for (let i = 0; i < N * 2; i++) backG.attributes.aSize.setX(i, 0.42);
+addPoints(backG, pointsMat(2, 0), 1);
+const BR = new Float32Array(N).map(() => RR(0.85, 1.15));
+// frozen cells: a glowing slab behind each ice cell; exposed top edges glow brighter = walkable floor
+const iceU = { uTime: U.uTime, uCol: { value: SC[0] }, ...fogU() };
+const iceGeo = new THREE.PlaneGeometry(A, A);
+const iceEdge = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4).setUsage(THREE.DynamicDrawUsage); iceGeo.setAttribute('aEdge', iceEdge);
+const iceMesh = new THREE.InstancedMesh(iceGeo, new THREE.ShaderMaterial({
+  uniforms: iceU, fog: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: GL + `attribute vec4 aEdge; varying vec2 vUv, vW; varying vec4 vE; varying float vF;
+    void main(){ vUv=uv; vE=aEdge; vec4 wp=modelMatrix*instanceMatrix*vec4(position,1.); vW=wp.xy; vec4 mv=viewMatrix*wp; vF=fogF(-mv.z); gl_Position=projectionMatrix*mv; }`,
+  fragmentShader: GL + `uniform float uTime; uniform vec3 uCol; varying vec2 vUv, vW; varying vec4 vE; varying float vF;
+    void main(){ vec2 u=vUv; float top=vE.x*exp(-(1.-u.y)*16.);
+      float side=vE.y*exp(-(1.-u.x)*14.)+vE.w*exp(-u.x*14.)+vE.z*exp(-u.y*14.)*.5;
+      float facet=pow(1.-abs(sin((vW.x*.35+vW.y*.6)+fbm(vW*.3)*2.)),12.)*.25;
+      vec3 c=uCol*(.05+.03*caus(vW*.5,uTime*.4)+facet*.1+side*.22)+mix(uCol,vec3(1.),.45)*top*.55;
+      gl_FragColor=vec4(c*(1.-vF),1.); }`
+}), N);
+iceMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); iceMesh.frustumCulled = false; iceMesh.renderOrder = 2; iceMesh.count = 0; scene.add(iceMesh);
+// bonds: glowing filaments (solid lattice + liquid pairs)
+const MAXB = N * 4;
+const bondMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: U.uTime, ...fogU() }, fog: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: GL + `varying vec3 vN, vV, vC; varying float vY, vF, vI;
+    void main(){ vec4 mv=viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);
+      vN=normalize(normalMatrix*mat3(instanceMatrix)*normal); vV=-mv.xyz; vC=instanceColor; vY=uv.y; vF=fogF(-mv.z); vI=float(gl_InstanceID);
+      gl_Position=projectionMatrix*mv; }`,
+  fragmentShader: `uniform float uTime; varying vec3 vN, vV, vC; varying float vY, vF, vI;
+    void main(){ float ndv=clamp(abs(dot(normalize(vN),normalize(vV))),0.,1.);
+      float pulse=.55+.45*pow(.5+.5*sin(vY*6.283-uTime*2.2+vI*1.7),6.)*1.8;
+      float end=smoothstep(0.,.22,vY)*smoothstep(1.,.78,vY);
+      gl_FragColor=vec4(vC*pow(ndv,1.3)*pulse*end*(1.-vF),1.); }`
+});
+const bonds = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), bondMat, MAXB);
+bonds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+bonds.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXB * 3), 3).setUsage(THREE.DynamicDrawUsage);
+bonds.frustumCulled = false; bonds.renderOrder = 4; bonds.count = 0; scene.add(bonds);
+// liquid level: a glowing pool volume whose top follows the highest liquid atom in each column
+const NBIN = 64, binW = W / NBIN, pTop = new Float32Array(NBIN), pBot = new Float32Array(NBIN), pAmt = new Float32Array(NBIN);
+const binHi = new Float32Array(NBIN), binLo = new Float32Array(NBIN), binN = new Uint16Array(NBIN);
+const poolU = { uTime: U.uTime, uCol: { value: SC[1] }, ...fogU() };
+const poolGeo = new THREE.BufferGeometry();
+{
+  const idx = []; for (let b = 0; b < NBIN - 1; b++) { const a = b * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  poolGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NBIN * 2 * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  poolGeo.setAttribute('aTop', new THREE.BufferAttribute(new Float32Array(NBIN * 2), 1).setUsage(THREE.DynamicDrawUsage));
+  poolGeo.setAttribute('aAmt', new THREE.BufferAttribute(new Float32Array(NBIN * 2), 1).setUsage(THREE.DynamicDrawUsage));
+  poolGeo.setIndex(idx);
+}
+const poolMat = new THREE.ShaderMaterial({
+  uniforms: poolU, fog: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: GL + `attribute float aTop, aAmt; varying vec2 vW; varying float vTop, vAmt, vF;
+    void main(){ vW=position.xy; vTop=aTop; vAmt=aAmt; vec4 mv=modelViewMatrix*vec4(position,1.); vF=fogF(-mv.z); gl_Position=projectionMatrix*mv; }`,
+  fragmentShader: GL + `uniform float uTime; uniform vec3 uCol; varying vec2 vW; varying float vTop, vAmt, vF;
+    void main(){ float d=max(0.,vTop-vW.y);
+      vec3 c=uCol*(.05+.09*exp(-d*.5));
+      c+=uCol*caus(vW*.8,uTime*.9)*.1*exp(-d*.15);
+      c+=uCol*exp(-d*3.)*.12;
+      c+=mix(uCol,vec3(1.),.3)*exp(-d*d*90.)*1.1;
+      gl_FragColor=vec4(c*vAmt*(1.-vF),1.); }`
+});
+for (const z of [-0.8, 0.72]) { const m = new THREE.Mesh(poolGeo, poolMat); m.position.z = z; m.frustumCulled = false; m.renderOrder = 3; scene.add(m); }
+
+// ribbon trails (gas streaks, electron light trails, lightning bolts)
+function makeTrails(n, K) {
+  const V = n * K * 2, idx = [];
+  for (let i = 0; i < n; i++) for (let k = 0; k < K - 1; k++) { const a = (i * K + k) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const side = new Float32Array(V); for (let v = 0; v < V; v++) side[v] = v % 2 ? 1 : -1;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(V * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(V * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aSide', new THREE.BufferAttribute(side, 1));
+  g.setIndex(idx);
+  const m = new THREE.ShaderMaterial({
+    uniforms: { ...fogU() }, fog: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: GL + `attribute vec3 aCol; attribute float aSide; varying vec3 vC; varying float vS;
+      void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); vC=aCol*(1.-fogF(-mv.z)); vS=aSide; gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `varying vec3 vC; varying float vS; void main(){ float e=1.-vS*vS; vec3 c=vC*e*e; if(any(isnan(c))||any(isinf(c))) discard; gl_FragColor=vec4(min(c,vec3(12.)),1.); }`
+  });
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 6; scene.add(mesh);
+  return { n, K, g, hist: new Float32Array(n * K * 3), last: new Float32Array(n * 3).fill(-999), head: 0, acc: 0, mesh };
+}
+function trailPush(Tr, src, dt, iv) {
+  Tr.acc += dt;
+  if (Tr.acc >= iv) { Tr.acc %= iv; Tr.head = (Tr.head + 1) % Tr.K; }
+  for (let i = 0; i < Tr.n; i++) {
+    const p = src(i), l = i * 3;
+    if (Math.abs(p[0] - Tr.last[l]) + Math.abs(p[1] - Tr.last[l + 1]) > 1.5) for (let k = 0; k < Tr.K; k++) Tr.hist.set(p, (i * Tr.K + k) * 3); // teleport: restart the trail
+    else Tr.hist.set(p, (i * Tr.K + Tr.head) * 3);
+    Tr.last[l] = p[0]; Tr.last[l + 1] = p[1]; Tr.last[l + 2] = p[2];
+  }
+}
+function trailBuild(Tr, width, colOf) {
+  const { n, K, hist, head } = Tr, P = Tr.g.attributes.position.array, C = Tr.g.attributes.aCol.array;
+  let px = 0, py = 1;
+  for (let i = 0; i < n; i++) {
+    const c = colOf(i);
+    if (!c) { C.fill(0, i * K * 6, (i + 1) * K * 6); continue; }
+    for (let k = 0; k < K; k++) {
+      const a = (i * K + (head - k + K) % K) * 3, b = (i * K + (head - k - 1 + 2 * K) % K) * 3;
+      const x = hist[a], y = hist[a + 1], z = hist[a + 2];
+      if (k < K - 1) { const dx = x - hist[b], dy = y - hist[b + 1], l = Math.hypot(dx, dy); if (l > 1e-4) { px = -dy / l; py = dx / l; } }
+      const tp = 1 - k / (K - 1), wd = width * (0.2 + 0.8 * tp), f = tp * tp;
+      const o = (i * K + k) * 6;
+      P[o] = x + px * wd; P[o + 1] = y + py * wd; P[o + 2] = z;
+      P[o + 3] = x - px * wd; P[o + 4] = y - py * wd; P[o + 5] = z;
+      C[o] = C[o + 3] = c[0] * f; C[o + 1] = C[o + 4] = c[1] * f; C[o + 2] = C[o + 5] = c[2] * f;
+    }
+  }
+  Tr.g.attributes.position.needsUpdate = true; Tr.g.attributes.aCol.needsUpdate = true;
+}
+const gasTr = makeTrails(N, small ? 9 : 12);
+const eTr = makeTrails(N, small ? 14 : 20);
+const eG = pointsGeo(N); addPoints(eG, pointsMat(2, 0), 7);
+for (let i = 0; i < N; i++) { eG.attributes.aCol.setXYZ(i, 1.5, 1.15, 1.9); eG.attributes.aSize.setX(i, 0.75); }
+// lightning: electrode arcs, arc into the portal, the shock that hits Tardi, stray plasma arcs
+const bolt = n => makeTrails(1, n);
+function regenBolt(Tr, a, b, amp) {
+  for (let k = 0; k < Tr.K; k++) {
+    const t = k / (Tr.K - 1), s = Math.sin(Math.PI * t) * amp;
+    Tr.hist.set([a.x + (b.x - a.x) * t + RR(-1, 1) * s * 0.4, a.y + (b.y - a.y) * t + RR(-1, 1) * s, a.z + (b.z - a.z) * t], ((Tr.K - 1 - k + Tr.head + 1) % Tr.K) * 3);
+  }
+}
+const arcs = [bolt(18), bolt(18), bolt(22)], shockBolt = bolt(16), strays = [bolt(12), bolt(12), bolt(12)];
+const strayLife = [0, 0, 0];
+let arcT = 0, strayT = 0;
+const va = new THREE.Vector3(), vb = new THREE.Vector3();
+
+// Tardi: translucent, segmented, 8 clawed legs, glowing cells (from the look test)
+const tardiU = { uTime: U.uTime, uL: { value: new THREE.Vector3() }, uFlash: { value: 0 }, ...fogU() };
+const tardiMat = new THREE.ShaderMaterial({
+  uniforms: tardiU, fog: true,
+  vertexShader: GL + `attribute float aCr; varying vec3 vN, vV; varying vec2 vUv; varying float vCr, vD;
+    void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=-mv.xyz; vUv=uv; vCr=aCr; vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
+  fragmentShader: GL + `uniform float uTime, uFlash; uniform vec3 uL; varying vec3 vN, vV; varying vec2 vUv; varying float vCr, vD;
+    void main(){ vec3 N=normalize(vN), V=normalize(vV), L=normalize(uL);
+      float ndv=clamp(dot(N,V),0.,1.), fr=pow(1.-ndv,2.6);
+      float wrap=clamp((dot(N,L)+.55)/1.55,0.,1.);
+      float sk=vn(vUv*vec2(70.,26.))*.6+vn(vUv*vec2(150.,60.))*.4;
+      vec3 skin=vec3(.9,.7,.66), warm=vec3(1.3,.52,.42), rim=vec3(.45,1.1,1.2);
+      vec3 col=skin*(.03+.2*wrap)*(.82+.3*sk);
+      col+=warm*pow(ndv,1.25)*.8*(1.-vCr*.85)*(.9+.2*sk);
+      col+=vec3(1.,.3,.25)*vCr*.1;
+      col+=rim*fr*2.1*(1.-vCr*.35);
+      col+=vec3(.7,.95,1.)*pow(clamp(dot(-V,L)*.5+.5,0.,1.),3.)*fr*.5;
+      col+=warm*smoothstep(.2,-.6,N.y)*.06;
+      col=mix(col,vec3(2.2,.35,.25)*(.4+fr),uFlash*.75);
+      gl_FragColor=vec4(mix(col,fogColor,fogF(vD)),1.); }`
+});
+function tardiBody() {
+  const NU = small ? 60 : 84, NV = small ? 30 : 42, BL = 1.7, ps = [], cr = [], uv = [], idx = [];
+  const creases = [0.2, 0.38, 0.56, 0.73, 0.86];
+  for (let i = 0; i <= NU; i++) {
+    const t = i / NU; let r = 0.47 * Math.pow(Math.sin(Math.PI * t), 0.6);
+    r *= 1 - 0.17 * sstep(0.72, 1, t);
+    let c = 0; for (const k of creases) c += Math.exp(-(((t - k) / 0.024) ** 2));
+    r *= 1 - 0.08 * c;
+    for (let j = 0; j <= NV; j++) {
+      const th = Math.PI + (j / NV) * Math.PI * 2; let y = Math.cos(th) * r, z = Math.sin(th) * r * 1.08;
+      if (y < 0) y *= 0.62; y += 0.05 * Math.sin(Math.PI * t);
+      ps.push((t - 0.5) * BL, y, z); cr.push(c); uv.push(t, j / NV);
+    }
+  }
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const a = i * (NV + 1) + j, b = a + NV + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); g.setAttribute('aCr', new THREE.Float32BufferAttribute(cr, 1));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+const TS = 0.8;   // sized so the drawn body matches Tardi's collision box (1.1 × 0.84)
+const tg = new THREE.Group(); tg.scale.setScalar(TS); scene.add(tg);
+const tBody = new THREE.Group(); tg.add(tBody);
+tBody.add(new THREE.Mesh(tardiBody(), tardiMat));
+const legGeo = new THREE.LatheGeometry([[0, -0.39], [0.055, -0.375], [0.088, -0.33], [0.1, -0.26], [0.112, -0.15], [0.125, -0.02], [0.1, 0.08]].map(p => new THREE.Vector2(p[0], p[1])), 14);
+legGeo.setAttribute('aCr', new THREE.Float32BufferAttribute(new Float32Array(legGeo.attributes.position.count), 1));
+const clawMat = new THREE.MeshBasicMaterial({ color: lin(0.5, 0.75, 0.8) });
+const clawGeo = new THREE.ConeGeometry(0.018, 0.09, 5); clawGeo.rotateZ(Math.PI * 0.62); clawGeo.translate(0.04, -0.39, 0);
+const legs = [];
+[[-0.72, -1], [-0.36, 0], [0, 1], [0.36, 2]].forEach(([x, k]) => {
+  for (const side of [1, -1]) {
+    const piv = new THREE.Group(); piv.position.set(x, -0.15, side * 0.24);
+    piv.add(new THREE.Mesh(legGeo, tardiMat));
+    for (const dz of [-0.035, 0.035]) { const c = new THREE.Mesh(clawGeo, clawMat); c.position.z = dz; piv.add(c); }
+    piv.userData = { k, side, base: k < 0 ? -0.75 : 0 };
+    tBody.add(piv); legs.push(piv);
+  }
+});
+const eyeMat = new THREE.ShaderMaterial({
+  vertexShader: `varying vec3 vN, vV, vO; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=-mv.xyz; vO=normal; gl_Position=projectionMatrix*mv; }`,
+  fragmentShader: `varying vec3 vN, vV, vO; void main(){ float ndv=clamp(dot(normalize(vN),normalize(vV)),0.,1.);
+    vec3 c=vec3(.004,.008,.018)+vec3(.05,.5,.55)*smoothstep(.1,-.7,vO.y)*ndv*.9+vec3(.2,.6,.7)*pow(1.-ndv,3.)*.6;
+    gl_FragColor=vec4(c,1.); }`
+});
+const eyes = [], hiMat = new THREE.MeshBasicMaterial({ color: lin(5, 5, 5) });
+for (const side of [1, -1]) {
+  const e = new THREE.Group(); e.position.set(0.64, 0.17, side * 0.19);
+  e.add(new THREE.Mesh(new THREE.SphereGeometry(0.125, 24, 16), eyeMat));
+  const h1 = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), hiMat); h1.position.set(0.0, 0.055, side * 0.1 + 0.025); e.add(h1);
+  const h2 = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), hiMat); h2.position.set(0.055, -0.02, side * 0.105 + 0.02); e.add(h2);
+  tBody.add(e); eyes.push(e);
+}
+{
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.017, 8, 20), new THREE.MeshBasicMaterial({ color: lin(1.2, 0.35, 0.45) }));
+  mouth.position.set(0.835, 0.03, 0); mouth.rotation.y = Math.PI / 2; tBody.add(mouth);
+  const bg = pointsGeo(2), a = bg.attributes;
+  a.position.setXYZ(0, 0.56, 0.0, 0.27); a.position.setXYZ(1, 0.56, 0.0, -0.27);
+  for (const i of [0, 1]) { a.aCol.setXYZ(i, 1.3, 0.32, 0.45); a.aSize.setX(i, 0.24); a.aA.setX(i, 0.8); }
+  addPoints(bg, pointsMat(0, 0), 8, tBody);
+  const cg = pointsGeo(28), ca = cg.attributes;
+  for (let i = 0; i < 28; i++) {
+    const t = RR(0.12, 0.8), r = 0.3 * Math.sin(Math.PI * t), an = RR(0, 6.283);
+    ca.position.setXYZ(i, (t - 0.5) * 1.7, Math.cos(an) * r * 0.45, Math.sin(an) * r * 0.7 + 0.1);
+    ca.aCol.setXYZ(i, 1.4, RR(0.45, 0.8), 0.45); ca.aSize.setX(i, RR(0.06, 0.13)); ca.aA.setX(i, RR(0.35, 0.8));
+  }
+  const cm = pointsMat(2, 0); cm.depthTest = false; addPoints(cg, cm, 8, tBody);
+}
+// soft glow around Tardi (both forms)
+const tGlowG = pointsGeo(1); tGlowG.attributes.aCol.setXYZ(0, 0.25, 0.55, 0.6); tGlowG.attributes.aSize.setX(0, 2.6); tGlowG.attributes.aA.setX(0, 0.35);
+addPoints(tGlowG, pointsMat(0, 0), 1);
+// the tun: Tardi curled into a creased, dried-up ball
+const tun = (() => {
+  const g = new THREE.SphereGeometry(0.4, 40, 28), p = g.attributes.position, cr = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / 0.4, t = (x + 1) / 2; let c = 0;
+    for (const k of [0.18, 0.34, 0.5, 0.66, 0.82]) c += Math.exp(-(((t - k) / 0.035) ** 2));
+    const s = 1 - 0.07 * c; p.setXYZ(i, p.getX(i) * (1 + 0.06 * (1 - Math.abs(x))), p.getY(i) * s * 0.94, p.getZ(i) * s); cr[i] = c;
+  }
+  g.setAttribute('aCr', new THREE.BufferAttribute(cr, 1)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, tardiMat); m.visible = false; scene.add(m); return m;
+})();
+let tRot = -0.45, tPhase = 0, blink = 3;
+
+// post: bloom, tone map, chromatic fringe, vignette + grain (bloom at half res on small screens)
+const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: small ? 0 : 4 });
+const composer = new EffectComposer(renderer, rt);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.75, 0.55, 0.85);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const fin = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; varying vec2 vUv;
+    void main(){ vec2 d=vUv-.5; float r2=dot(d,d); vec2 o=d*r2*.01;
+      vec3 c=vec3(texture2D(tDiffuse,vUv+o).r, texture2D(tDiffuse,vUv).g, texture2D(tDiffuse,vUv-o).b);
+      c*=mix(1., smoothstep(.6,.05,r2*1.2), .7);
+      c=mix(c, c*vec3(.92,1.02,1.06), .5);
+      float n=fract(sin(dot(floor(vUv*uRes)+fract(uTime*7.3)*91.7, vec2(12.9898,78.233)))*43758.5453);
+      c+=(n-.5)*.045*(1.-dot(c,vec3(.33))*.6);
+      gl_FragColor=vec4(c,1.); }`
+});
+composer.addPass(fin);
+let viewW = W + 1, follow = false, camDist = 40, camX = W / 2, elev = 0.07;
+function resize() {
+  const w = innerWidth, h = innerHeight, asp = w / h, tn = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  renderer.setSize(w, h, false); composer.setSize(w, h);
+  bloom.setSize(Math.round(w * DPR / (small ? 2 : 1.5)), Math.round(h * DPR / (small ? 2 : 1.5)));
+  fin.uniforms.uRes.value.set(w * DPR, h * DPR);
+  camera.aspect = asp; camera.updateProjectionMatrix();
+  follow = asp < 1.1; viewW = follow ? 16 : W + 2; elev = follow ? 0.05 : 0.07;
+  camDist = Math.max(viewW / 2 / (tn * asp), (follow ? 30 : 26) / 2 / tn);
+  scene.fog.density = 0.016 * 35 / camDist;
+  U.uScale.value = h * DPR / (2 * tn);
+}
+addEventListener('resize', resize); resize();
+
+// ================= draw =================
+const rp = new Float32Array(N * 3), c3 = [0, 0, 0];
+const EDGE = new Float32Array(4);
+let clock = 0, anyIon = false, shockT = 0;
+function draw(dt, x, rdt = dt) {
+  clock += dt; const tm = clock * (reduced ? 0.35 : 1);
+  U.uTime.value = tm; fin.uniforms.uTime.value = tm;
+  const a = Math.min(1, dt * 4), vib = 0.02 + 0.06 * Math.sqrt(Math.min(T, TM) / TM);
+  const im = atoms.instanceMatrix.array, ic = atoms.instanceColor.array, hp = halosG.attributes, bp = backG.attributes, ep = eG.attributes;
+  let sx = 0, sy = 0, ions = false;
+  binN.fill(0); binHi.fill(-1); binLo.fill(99);
+  for (let i = 0; i < N; i++) {
+    const ix = i * 2, cx = i * 3, ph = phase[i], io = ion[i];
+    let px = pos[ix], py = pos[ix + 1];
+    if (ph === 0) {
+      const c = cell[i] % COLS, r = (cell[i] / COLS) | 0, tx = (c + 0.5) * A, ty = (r + 0.5) * A, f = Math.min(1, dt * 8);
+      pos[ix] += (tx - pos[ix]) * f; pos[ix + 1] += (ty - pos[ix + 1]) * f;
+      px = pos[ix] + Math.sin(clock * 37 + i * 1.7) * vib; py = pos[ix + 1] + Math.cos(clock * 41 + i * 2.3) * vib;
+    }
+    const pz = zOff[i] * (ph === 2 ? 3 : 1);
+    rp[cx] = px; rp[cx + 1] = py; rp[cx + 2] = pz; sx += px; sy += py;
+    const tc = io ? SC[3] : SC[ph];
+    col[cx] += (tc.r - col[cx]) * a; col[cx + 1] += (tc.g - col[cx + 1]) * a; col[cx + 2] += (tc.b - col[cx + 2]) * a;
+    const rad = io ? 0.18 : ph === 0 ? 0.21 : ph === 1 ? 0.25 : 0.18, o = i * 16, b = BR[i] * (io ? 0.8 : ph === 2 ? 0.6 : ph === 1 ? 0.85 : 1); // dimmer gas keeps its red instead of blooming to white
+    im[o] = rad; im[o + 5] = rad; im[o + 10] = rad; im[o + 12] = px; im[o + 13] = py; im[o + 14] = pz; im[o + 15] = 1;
+    ic[cx] = col[cx] * b; ic[cx + 1] = col[cx + 1] * b; ic[cx + 2] = col[cx + 2] * b;
+    hp.position.setXYZ(i, px, py, pz); hp.aCol.setXYZ(i, ic[cx], ic[cx + 1], ic[cx + 2]);
+    hp.aSize.setX(i, io ? 1.3 : ph === 0 ? 0.95 : ph === 1 ? 1.5 : 1.15); hp.aA.setX(i, io ? 0.22 : ph === 2 ? 0.3 : 0.1);
+    for (let l = 1; l <= 2; l++) {
+      const j = i + (l - 1) * N, f = l === 1 ? 0.55 : 0.3;
+      bp.position.setXYZ(j, px + 0.35 * (l % 2), py + 0.35 * (l % 2), -0.7 * l); bp.aCol.setXYZ(j, SC[0].r * f, SC[0].g * f, SC[0].b * f); bp.aA.setX(j, ph === 0 ? 1 : 0);
+    }
+    if (io) { ions = true; ep.position.setXYZ(i, epos[ix], epos[ix + 1], 0.3); }
+    ep.aA.setX(i, io);
+    if (ph === 1) { const k = clamp(Math.floor(px / binW), 0, NBIN - 1); binN[k]++; if (py > binHi[k]) binHi[k] = py; if (py < binLo[k]) binLo[k] = py; }
+  }
+  atoms.instanceMatrix.needsUpdate = atoms.instanceColor.needsUpdate = true;
+  for (const at of [hp.position, hp.aCol, hp.aSize, hp.aA, bp.position, bp.aCol, bp.aA, ep.position, ep.aA]) at.needsUpdate = true;
+  // frozen cells
+  const iim = iceMesh.instanceMatrix.array; let nc = 0;
+  for (let k = 0; k < COLS * ROWS && nc < N; k++) {
+    if (!ice[k]) continue;
+    const c = k % COLS, r = (k / COLS) | 0, o = nc * 16;
+    iim.fill(0, o, o + 16); iim[o] = iim[o + 5] = iim[o + 10] = iim[o + 15] = 1; iim[o + 12] = (c + 0.5) * A; iim[o + 13] = (r + 0.5) * A; iim[o + 14] = -0.42;
+    EDGE[0] = r + 1 < ROWS && ice[k + COLS] ? 0 : 1; EDGE[1] = c + 1 < COLS && ice[k + 1] ? 0 : 1;
+    EDGE[2] = r === 0 || ice[k - COLS] ? 0 : 1; EDGE[3] = c > 0 && ice[k - 1] ? 0 : 1;
+    iceEdge.array.set(EDGE, nc * 4); nc++;
+  }
+  iceMesh.count = nc; iceMesh.instanceMatrix.needsUpdate = true; iceEdge.needsUpdate = true;
+  // bonds
+  const bm = bonds.instanceMatrix.array, bcl = bonds.instanceColor.array, br = 0.035; let nb = 0;
+  const seg = (i, j, c, k) => {
+    if (nb >= MAXB) return;
+    const p = i * 3, q = j * 3, dx = rp[q] - rp[p], dy = rp[q + 1] - rp[p + 1], l = Math.hypot(dx, dy) || 1e-4;
+    if (l > 1.2) return;
+    const o = nb * 16, al = k * sstep(1.35, 0.95, l / A);
+    bm[o] = dy / l * br; bm[o + 1] = -dx / l * br; bm[o + 2] = 0; bm[o + 3] = 0;
+    bm[o + 4] = dx; bm[o + 5] = dy; bm[o + 6] = rp[q + 2] - rp[p + 2]; bm[o + 7] = 0;
+    bm[o + 8] = 0; bm[o + 9] = 0; bm[o + 10] = br; bm[o + 11] = 0;
+    bm[o + 12] = (rp[p] + rp[q]) / 2; bm[o + 13] = (rp[p + 1] + rp[q + 1]) / 2; bm[o + 14] = (rp[p + 2] + rp[q + 2]) / 2; bm[o + 15] = 1;
+    bcl[nb * 3] = c.r * al; bcl[nb * 3 + 1] = c.g * al; bcl[nb * 3 + 2] = c.b * al; nb++;
+  };
+  for (let k = 0; k < COLS * ROWS; k++) {
+    const i = ice[k] - 1; if (i < 0) continue;
+    if (k % COLS + 1 < COLS && ice[k + 1]) seg(i, ice[k + 1] - 1, SC[0], 0.8);
+    if (k + COLS < COLS * ROWS && ice[k + COLS]) seg(i, ice[k + COLS] - 1, SC[0], 0.8);
+  }
+  for (let k = 0; k < liqBonds.length; k += 2) seg(liqBonds[k], liqBonds[k + 1], SC[1], 0.35);
+  bonds.count = nb; bonds.instanceMatrix.needsUpdate = bonds.instanceColor.needsUpdate = true;
+  // liquid pool volume
+  const pa = poolGeo.attributes, pf = Math.min(1, dt * 6);
+  for (let k = 0; k < NBIN; k++) {
+    const has = binN[k] > 0;
+    if (has) { pTop[k] += (binHi[k] + 0.3 - pTop[k]) * (pAmt[k] < 0.05 ? 1 : pf); pBot[k] += (binLo[k] - 0.33 - pBot[k]) * (pAmt[k] < 0.05 ? 1 : pf); }
+    pAmt[k] += ((has ? Math.min(1, binN[k] / 3) : 0) - pAmt[k]) * pf;
+  }
+  for (let k = 0; k < NBIN; k++) {
+    // neighbours share the surface so the pool reads as one body, not columns
+    const tp = Math.max(pTop[k], (pTop[Math.max(0, k - 1)] + pTop[Math.min(NBIN - 1, k + 1)]) / 2 * (pAmt[Math.max(0, k - 1)] > 0.3 && pAmt[Math.min(NBIN - 1, k + 1)] > 0.3 ? 1 : 0));
+    const xk = (k + 0.5) * binW, wv = 0.06 * Math.sin(xk * 0.8 - tm * 1.3);
+    pa.position.setXYZ(k * 2, xk, Math.max(0, pBot[k]), 0); pa.position.setXYZ(k * 2 + 1, xk, tp + wv, 0);
+    pa.aTop.setX(k * 2, tp + wv); pa.aTop.setX(k * 2 + 1, tp + wv); pa.aAmt.setX(k * 2, pAmt[k]); pa.aAmt.setX(k * 2 + 1, pAmt[k]);
+  }
+  pa.position.needsUpdate = pa.aTop.needsUpdate = pa.aAmt.needsUpdate = true;
+  // gas streaks + electron light trails
+  trailPush(gasTr, i => (c3[0] = rp[i * 3], c3[1] = rp[i * 3 + 1], c3[2] = rp[i * 3 + 2], c3), dt, 1 / 40);
+  trailBuild(gasTr, 0.14, i => { if (phase[i] !== 2) return null; const f = ion[i] ? 0.28 : 1.1; c3[0] = col[i * 3] * f; c3[1] = col[i * 3 + 1] * f; c3[2] = col[i * 3 + 2] * f; return c3; });
+  if (ions || anyIon) {
+    trailPush(eTr, i => (c3[0] = epos[i * 2], c3[1] = epos[i * 2 + 1], c3[2] = 0.3, c3), dt, 1 / 55);
+    trailBuild(eTr, 0.045, i => ion[i] ? (c3[0] = 1.4, c3[1] = 0.75, c3[2] = 1.6, c3) : null);
+  }
+  anyIon = ions;
+  // lights, tint, heat glows
+  atomLight.position.set(sx / N, sy / N, 3.5); atomLight.color.copy(U.uTint.value).multiplyScalar(0.5);
+  const burn = L.burner.on, cold = L.freezer.on || L.master.on;
+  heatU.uCol.value.lerp(burn && !cold ? lin(1.9, 0.6, 0.12) : cold && !burn ? lin(0.25, 0.9, 2.2) : lin(0, 0, 0), a);
+  burnLight.intensity += ((burn ? 30 : 0) - burnLight.intensity) * a;
+  plateU.uHeat.value += ((L.plate.on ? 1 : 0) - plateU.uHeat.value) * a;
+  plateLight.intensity = plateU.uHeat.value * 40;
+  colU.uA.value += ((updraftOn() ? 1 : L.plate.on ? 0.25 : 0) - colU.uA.value) * a;
+  for (const l of levers) {
+    l.autoOff = Math.max(0, (l.autoOff || 0) - rdt);
+    const fl = l.autoOff > 0 ? (Math.sin(l.autoOff * 28) > 0 ? 1 : 0) : 0;   // switched off by the other side: blink + wobble
+    l.pivot.rotation.z += (((l.wall ? Math.PI / 2 : 0) + (l.on ? -0.6 : 0.6)) - l.pivot.rotation.z) * Math.min(1, rdt * 12);
+    if (l.autoOff > 0) l.pivot.rotation.z += Math.sin(l.autoOff * 40) * 0.05 * l.autoOff;
+    l.knobMat.color.copy(l.tint).multiplyScalar(l.on ? 1.5 : fl ? 2.4 : 0.22);
+    l.halo.setX(0, l.on ? 0.65 + 0.15 * Math.sin(tm * 4) : fl ? 1 : 0.12); l.halo.needsUpdate = true;
+  }
+  // door + arcs
+  doorLift += ((doorOpen ? 2.3 : 0) - doorLift) * Math.min(1, dt * 2);
+  const pk = Math.min(1, x * 2.2), op = doorLift / 2.3;
+  doorU.uOpen.value = op;
+  doorU.uGlow.value.setRGB(0.15 + 1.6 * pk, 0.75 - 0.4 * pk, 0.85 + 0.4 * pk);
+  doorRim.material.color.setRGB(0.4 + 2 * pk, 2 - 1.2 * pk, 2.2 + 0.3 * pk);
+  doorLight.color.copy(doorU.uGlow.value); doorLight.intensity = 6 + 18 * op;
+  orbMat.color.setRGB(2 + 1.2 * pk, 1.1 + 0.6 * pk, 0.45 + 2.8 * pk);
+  arcT -= dt;
+  if (arcT <= 0) {
+    arcT = RR(0.04, 0.09);
+    regenBolt(arcs[0], orbs[0], orbs[1], 0.35); regenBolt(arcs[1], orbs[0], orbs[1], 0.3);
+    regenBolt(arcs[2], orbs[1], va.set(DOOR_P.x - 0.85, DOOR_P.y - 0.1, DOOR_P.z + 0.3), 0.4);
+  }
+  arcs.forEach((Tr, i) => { const f = x > 0.01 && (i < 2 || doorOpen) ? Math.min(1, 0.3 + x * 1.4) * RR(0.5, 1.4) : 0; trailBuild(Tr, 0.035, () => f ? (c3[0] = 2.2 * f, c3[1] = 1.6 * f, c3[2] = 3.4 * f, c3) : null); });
+  // stray lightning between ions: the plasma is dangerous
+  strayT -= dt;
+  if (x > 0.03 && strayT <= 0) {
+    strayT = RR(0.05, 0.35) / Math.min(1, x * 2);
+    const s = strayLife.indexOf(Math.min(...strayLife));
+    for (let tries = 0; tries < 30; tries++) {
+      const i = (rnd() * N) | 0, j = (rnd() * N) | 0;
+      if (!ion[i] || !ion[j] || i === j) continue;
+      const d = Math.hypot(pos[i * 2] - pos[j * 2], pos[i * 2 + 1] - pos[j * 2 + 1]);
+      if (d < 1 || d > 3.5) continue;
+      regenBolt(strays[s], va.set(pos[i * 2], pos[i * 2 + 1], 0.2), vb.set(pos[j * 2], pos[j * 2 + 1], 0.2), 0.45); strayLife[s] = 0.1; break;
+    }
+  }
+  strays.forEach((Tr, s) => { strayLife[s] = Math.max(0, strayLife[s] - dt); const f = strayLife[s] > 0 ? RR(0.6, 1.3) : 0; trailBuild(Tr, 0.03, () => f ? (c3[0] = 2 * f, c3[1] = 1.1 * f, c3[2] = 3 * f, c3) : null); });
+  // the shock that hits Tardi
+  shockT = Math.max(0, shockT - dt);
+  if (shockT > 0) regenBolt(shockBolt, va.set(tardi.x + (Math.random() - 0.5) * 6, Math.min(HT - 0.5, tardi.y + 3 + Math.random() * 2), 0.4), vb.set(tardi.x, tardi.y, 0.4), 0.7);
+  trailBuild(shockBolt, 0.08, () => shockT > 0 ? (c3[0] = 3.2, c3[1] = 2.6, c3[2] = 5, c3) : null);
+  // Tardi
+  const t = tardi;
+  tg.visible = !t.curl; tun.visible = t.curl;
+  const goal = t.face > 0 ? -0.45 : -Math.PI + 0.45;
+  tRot += (goal - tRot) * Math.min(1, dt * 9); tg.rotation.y = tRot;
+  const moving = !t.curl && (Math.abs(t.vx) > 0.2 || t.inLiquid) ? 1 : 0;
+  tPhase = t.walk * 6;
+  const bob = t.inLiquid ? Math.sin(clock * 4) * 0.04 : 0.02 * Math.abs(Math.sin(tPhase)) * moving;
+  tg.position.set(t.x, t.y - t.hh + 0.5 * TS + bob, 0.1);
+  tBody.rotation.z = 0.03 * Math.sin(tPhase) * moving + 0.02 * Math.sin(clock * 1.3);
+  tBody.scale.set(1, 1 + 0.015 * Math.sin(clock * 2.4), 1);
+  for (const l of legs) { const { k, side, base } = l.userData; l.rotation.z = base + Math.sin(tPhase + k * 1.4 + (side > 0 ? 0 : Math.PI)) * (t.inLiquid ? 0.7 : 0.42) * (moving || 0.05); }
+  blink -= dt; const bl = blink < 0.12 && blink > 0 ? 0.12 : 1; if (blink < 0) blink = RR(2.5, 5);
+  for (const e of eyes) e.scale.y = bl;
+  tun.position.set(t.x, t.y, 0.1);
+  if (t.curl) tun.rotation.z -= t.vx * dt / 0.38 + (t.vy ? 0.4 * dt : 0);
+  tardiU.uFlash.value = t.flash > 0 ? t.flash / 0.35 : 0;
+  tGlowG.attributes.position.setXYZ(0, t.x, t.y, 0.1); tGlowG.attributes.position.needsUpdate = true;
+  tardiLight.position.set(t.x, t.y + 1, 1.4);
+  // camera: side view with a slow sway
+  const sway = reduced ? 0 : 1;
+  const tx = follow ? clamp(t.x, viewW / 2 - 0.5, W - viewW / 2 + 0.5) : W / 2;
+  camX += (tx - camX) * Math.min(1, dt * 3);
+  const ly = HT / 2 - (follow ? 0.5 : -1.0);
+  camera.position.set(camX + Math.sin(tm * 0.13) * 0.5 * sway, ly + camDist * elev + Math.sin(tm * 0.17) * 0.3 * sway, camDist + Math.sin(tm * 0.09) * 0.7 * sway);
+  camera.lookAt(camX + Math.sin(tm * 0.11) * 0.2 * sway, ly, 0);
+  camera.updateMatrixWorld();
+  tardiU.uL.value.set(-0.5, 0.8, 0.45).transformDirection(camera.matrixWorldInverse);
+  // foreground motes drift past the lens
+  const fa = fgM.g.attributes, tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  for (let i = 0; i < fgM.n; i++) {
+    const d = fgM.d[i]; d.x = (d.x + d.v * dt * (reduced ? 0.3 : 1)) % 1;
+    const dz = camera.position.z - d.z, hw = dz * tanH * camera.aspect;
+    fa.position.setXYZ(i, camera.position.x + (d.x * 2 - 1) * hw * 1.3, camera.position.y + d.y * dz * tanH * 2, d.z);
+  }
+  fa.position.needsUpdate = true;
+}
+
+
+// ================= labels =================
+const lblBox = $('labels'), v3 = new THREE.Vector3();
+const mk = (cls, html) => { const e = document.createElement('div'); e.className = 'lbl ' + cls; e.innerHTML = html; lblBox.appendChild(e); return e; };
+for (const l of levers) l.el = mk('', l.name);
+const exitLbl = mk('', 'Exit: needs electric current'), tardiLbl = mk('', 'Tardi');
+const phLbl = { solid: mk('ph', 'Solid argon: atoms locked by bonds'), liquid: mk('ph', 'Liquid argon: weak bonds, flows'), gas: mk('ph', 'Argon gas: no bonds'), ion: mk('ph', 'Ion: atom that lost an electron'), e: mk('ph', 'Free electron') };
+function toScreen(x, y) { v3.set(x, y, 0.5).project(camera); return [(v3.x * 0.5 + 0.5) * innerWidth, (-v3.y * 0.5 + 0.5) * innerHeight]; }
+function place(el, x, y, show = true, under = false) {
+  if (!show) { el.style.display = 'none'; return; }
+  const [sx, sy] = toScreen(x, y);
+  el.style.display = sx < -80 || sx > innerWidth + 80 ? 'none' : '';
+  el.style.transform = under ? `translate(${sx}px,${sy}px) translate(-50%,8px)` : `translate(${sx}px,${sy}px) translate(-50%,-100%) translateY(-8px)`;
+}
+// the Exit label points at the portal; if the readout card covers that spot, it moves down beside the door
+const readCard = document.querySelector('.read');
+const EXIT_SPOTS = [[28.6, EXIT_TOP + 2.6], [29.3, DOOR_P.y + 1.2], [28.6, 12.55, true]];   // last: under the exit shelf, pointing up
+let exitSpot = 0, exitT = 0;
+function placeExitAt(i) { const [x, y, under] = EXIT_SPOTS[i]; exitLbl.classList.toggle('under', !!under); place(exitLbl, x, y, true, under); }
+function placeExit() {
+  if (doorOpen) { exitLbl.style.display = 'none'; return; }
+  if (exitT > 1) { exitT--; return placeExitAt(exitSpot); }
+  exitT = 15;
+  const blockers = [readCard, ...levers.map(l => l.el)].filter(e => e.style.display !== 'none').map(e => e.getBoundingClientRect());
+  const clear = b => blockers.every(r => b.left > r.right + 4 || b.right < r.left - 4 || b.top > r.bottom + 2 || b.bottom < r.top - 2);
+  for (exitSpot = 0; exitSpot < EXIT_SPOTS.length - 1; exitSpot++) { placeExitAt(exitSpot); if (clear(exitLbl.getBoundingClientRect())) return; }
+  placeExitAt(exitSpot);
+}
+let gasPick = 0, ionPick = -1, pickT = 0, anch = {};
+const touch = matchMedia('(pointer:coarse)').matches;
+function labels(dt) {
+  const near = nearLever();
+  for (const l of levers) {
+    l.el.classList.toggle('near', l === near);
+    if (!(l.autoOff > 0) && l.el.classList.contains('autooff')) l.el.classList.remove('autooff');
+    const html = `${l.name} · ${l.on ? '<b>ON</b>' : l.autoOff > 0 ? '<b>switched off</b>' : 'off'}${l === near ? (touch ? ' · tap Use' : ' · press E') : ''}`;
+    if (l.el.innerHTML !== html) l.el.innerHTML = html;
+    place(l.el, l.wall ? W - 0.6 : l.x, l.y + (l.wall ? 0.6 : l.lo || 1.1));
+  }
+  placeExit();
+  place(tardiLbl, tardi.x, tardi.y + 2.5, clock < 6);
+  pickT -= dt;
+  if (pickT <= 0) {
+    pickT = 0.4;
+    let sx = 0, sy = 0, sn = 0, lx = 0, ly = 0, ln = 0;
+    for (let i = 0; i < N; i++) { if (phase[i] === 0) { sx += pos[i * 2]; sy = Math.max(sy, pos[i * 2 + 1]); sn++; } else if (phase[i] === 1) { lx += pos[i * 2]; ly = Math.max(ly, pos[i * 2 + 1]); ln++; } }
+    anch.s = sn > 12 ? [sx / sn, sy + 0.5] : null; anch.l = ln > 12 ? [lx / ln, ly + 0.5] : null;
+    if (phase[gasPick] !== 2 || Math.random() < 0.05) { gasPick = -1; for (let i = 0; i < N; i++) if (phase[i] === 2 && !ion[i]) { gasPick = i; if (Math.random() < 0.1) break; } }
+    if (ionPick < 0 || !ion[ionPick]) { ionPick = -1; for (let i = 0; i < N; i++) if (ion[i]) { ionPick = i; break; } }
+  }
+  place(phLbl.solid, ...(anch.s || [0, 0]), !!anch.s);
+  place(phLbl.liquid, ...(anch.l || [0, 0]), !!anch.l);
+  place(phLbl.gas, pos[gasPick * 2] || 0, (pos[gasPick * 2 + 1] || 0) + 0.4, gasPick >= 0 && nGas > 12 && phase[gasPick] === 2 && !ion[gasPick]);
+  place(phLbl.ion, pos[ionPick * 2] || 0, (pos[ionPick * 2 + 1] || 0) + 0.4, ionPick >= 0);
+  place(phLbl.e, epos[ionPick * 2] || 0, (epos[ionPick * 2 + 1] || 0) + 0.2, ionPick >= 0);
+}
+
+// ================= zoom bubble =================
+const bc = $('bubble').getContext('2d');
+// draws a state's particle model in a circle; used by the zoom bubble and the moment card's before → after
+function drawModel(g, st, tt, Tk = T) {
+  const s = 300, c = s / 2, k = g.canvas.width / s;
+  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, s, s);
+  g.save(); g.beginPath(); g.arc(c, c, c, 0, 6.283); g.clip(); const bgr = g.createRadialGradient(c, c * 0.8, 10, c, c, c); bgr.addColorStop(0, '#0b2a38'); bgr.addColorStop(1, '#020a12'); g.fillStyle = bgr; g.fillRect(0, 0, s, s);
+  const atom = (ax, ay, colr, r = 26) => { g.shadowColor = colr; g.shadowBlur = 22; g.fillStyle = colr; g.beginPath(); g.arc(ax, ay, r, 0, 6.283); g.fill(); g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.arc(ax - r * .3, ay - r * .3, r * .35, 0, 6.283); g.fill(); };
+  const bond = (x1, y1, x2, y2, w, colr) => { g.strokeStyle = colr; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+  let cap = '';
+  if (st === 'solid' || st === 'melting') {
+    const amp = st === 'melting' ? 9 : 2 + 4 * Math.sqrt(Math.min(Tk, TM) / TM), P = [];
+    for (let gy = 0; gy < 3; gy++) for (let gx = 0; gx < 3; gx++) P.push([c + (gx - 1) * 82 + Math.sin(tt * 19 + gx * 3 + gy) * amp, c + (gy - 1) * 82 + Math.cos(tt * 23 + gy * 5 + gx) * amp]);
+    for (let k = 0; k < 9; k++) { const [ax, ay] = P[k]; if (k % 3 < 2 && !(st === 'melting' && Math.sin(tt * 3 + k) > 0.3)) bond(ax, ay, P[k + 1][0], P[k + 1][1], 6, 'rgba(120,255,170,.6)'); if (k < 6 && !(st === 'melting' && Math.cos(tt * 2.6 + k) > 0.3)) bond(ax, ay, P[k + 3][0], P[k + 3][1], 6, 'rgba(120,255,170,.6)'); }
+    P.forEach(([ax, ay]) => atom(ax, ay, '#4ef08a'));
+    cap = st === 'melting' ? 'Up close: bonds are breaking' : 'Up close: atoms locked by bonds';
+  } else if (st === 'liquid' || st === 'boiling') {
+    const P = []; for (let k = 0; k < 7; k++) P.push([c + Math.sin(tt * 0.9 + k * 2.1) * 80, c + Math.cos(tt * 0.7 + k * 1.3) * 80]);
+    for (let i = 0; i < 7; i++) for (let j = i + 1; j < 7; j++) { const d = Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]); if (d < 75) bond(P[i][0], P[i][1], P[j][0], P[j][1], 4, 'rgba(255,214,90,.7)'); }
+    P.forEach(([ax, ay]) => atom(ax, ay, '#ffd23a'));
+    if (st === 'boiling') { const u = (tt * 0.6) % 1; atom(c + 30, c - 40 - u * 140, '#ff4a4a'); }
+    cap = st === 'boiling' ? 'Up close: atoms escape as gas' : 'Up close: weak bonds break and re-form';
+  } else if (st === 'gas') {
+    for (let k = 0; k < 2; k++) { const u = ((tt * 0.5 + k * 0.5) % 1); const ax = -30 + u * (s + 60), ay = c + (k ? 60 : -50) + Math.sin(u * 6) * 10; atom(ax, ay, '#ff4a4a'); g.fillStyle = '#ff4a4a'; g.fillRect(ax - 70, ay - 2, 30, 4); }
+    cap = 'Up close: atoms fly free, no bonds';
+  } else {
+    atom(c - 20, c + 10, '#ff5ac8', 34); g.fillStyle = '#fff'; g.font = '700 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('+', c - 20, c + 12);
+    const u = (tt * 0.45) % 1, ex = c - 20 + Math.cos(u * 9) * (40 + u * 110), ey = c + 10 + Math.sin(u * 9) * (40 + u * 110);
+    atom(ex, ey, '#9fe8ff', 13); g.fillStyle = '#04121c'; g.font = '700 22px sans-serif'; g.fillText('−', ex, ey + 1);
+    cap = 'Up close: an electron torn off its atom';
+  }
+  g.restore(); return cap;
+}
+function bubble(x) {
+  const st = melt === 0 ? 'solid' : melt < 1 ? 'melting' : boil === 0 ? 'liquid' : boil < 1 ? 'boiling' : x > 0.02 ? 'plasma' : 'gas';
+  const cap = drawModel(bc, st, clock);
+  if ($('bubbleCap').textContent !== cap) $('bubbleCap').textContent = cap;
+}
+
+// ================= sound =================
+let ac = null, master = null, hissG = null, humG = null, muted = false, noiseBuf = null;
+function initAudio() {
+  if (ac) { ac.state === 'suspended' && ac.resume(); return; }
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(ac.destination);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2500; bp.Q.value = 0.6;
+    hissG = ac.createGain(); hissG.gain.value = 0; src.connect(bp).connect(hissG).connect(master); src.start();
+    const hum = ac.createOscillator(); hum.type = 'sawtooth'; hum.frequency.value = 95;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500;
+    humG = ac.createGain(); humG.gain.value = 0; hum.connect(lp).connect(humG).connect(master); hum.start();
+  } catch (e) { ac = null; }
+}
+function tone(f, dur, type = 'sine', vol = 0.2, slide = 0, delay = 0) {
+  if (!ac) return; const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.05);
+}
+function crack(vol = 0.12) {
+  if (!ac) return; const s = ac.createBufferSource(); s.buffer = noiseBuf; const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
+  const g = ac.createGain(), t = ac.currentTime; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+  s.connect(hp).connect(g).connect(master); s.start(t, Math.random(), 0.05);
+}
+const sfx = {
+  hit: () => tone(140, 0.3, 'square', 0.18, 0.4), click: () => tone(1200, 0.05, 'square', 0.08),
+  autoOff: d => { tone(1200, 0.05, 'square', 0.08, 0, d); tone(620, 0.32, 'triangle', 0.13, 0.35, d + 0.04); },
+  moment: () => [660, 990].forEach((f, k) => tone(f, 0.45, 'sine', 0.09, 1, k * 0.09)),
+  chip: () => tone(880, 0.15, 'sine', 0.05),
+  jump: () => tone(380, 0.12, 'sine', 0.08, 1.8), win: () => [523, 659, 784, 1047].forEach((f, k) => tone(f, 0.35, 'triangle', 0.15, 0, k * 0.12)),
+  door: () => [392, 523].forEach((f, k) => tone(f, 0.5, 'triangle', 0.15, 0, k * 0.15)),
+};
+function ambience(dt, x) {
+  if (!ac) return;
+  const h = heaterPower(), melting = h && (T === TM) && melt > 0 && melt < 1, boiling = h && boil > 0 && boil < 1;
+  if (melting && Math.random() < dt * 14) crack();
+  if (boiling && Math.random() < dt * 10) tone(250 + Math.random() * 450, 0.12, 'sine', 0.07, 1.7);
+  hissG.gain.value += ((nGas / N) * 0.06 * Math.min(1, gasSpeed() / 7) - hissG.gain.value) * Math.min(1, dt * 3);
+  humG.gain.value += (Math.min(0.1, x * 0.15) - humG.gain.value) * Math.min(1, dt * 3);
+}
+
+// ================= HUD + teaching moments =================
+const fmt = v => (Math.abs(v) < 1000 ? v.toFixed(1) : Math.round(v).toLocaleString('en-US')).replace('-', '−');
+const G = (a, b) => `linear-gradient(90deg,var(--${a}),var(--${b}))`;
+function stateOf(x) {
+  if (melt === 0) return ['Solid', 'var(--solid)', T < 40 ? 'cold' : 'solid'];
+  if (melt < 1) return [heaterPower() < 0 ? 'Freezing' : 'Melting', G('solid', 'liquid'), 'solid'];
+  if (boil === 0) return ['Liquid', 'var(--liquid)', 'liquid'];
+  if (boil < 1) return [heaterPower() < 0 ? 'Condensing' : 'Boiling', G('liquid', 'gas'), 'liquid'];
+  if (x >= 0.5) return ['Plasma', 'var(--plasma)', 'plasma'];
+  if (x >= 0.004) return ['Ionizing gas', G('gas', 'plasma'), 'plasma'];
+  return ['Gas', 'var(--gas)', 'gas'];
+}
+const starsFor = h => h <= 2 ? 3 : h <= 10 ? 2 : 1;
+let bgKey = 'solid', hudT = 0, toastTimer;
+let toastHeld = false, toastPend = null;
+function toast(msg, ms = 6000) {
+  if (!msg) return;
+  if (toastHeld) { toastPend = [msg, ms, rclock]; return; }
+  const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), ms);
+}
+// the moment card and the toast never overlap: while the card sits low, toasts wait and show when it closes
+function holdToast(on) {
+  const t = $('toast');
+  if (on && !toastHeld) {
+    toastHeld = true;
+    if (t.classList.contains('on')) { toastPend = [t.textContent, 4000, rclock]; t.classList.remove('on'); clearTimeout(toastTimer); }
+  } else if (!on && toastHeld) {
+    toastHeld = false;
+    if (toastPend && rclock - toastPend[2] < 8) toast(toastPend[0], toastPend[1]);
+    toastPend = null;
+  }
+}
+function once(k, msg, ms) { if (!seen[k]) { seen[k] = 1; toast(msg, ms); } }
+function hud(x, now) {
+  if (now - hudT < 90) return; hudT = now;
+  $('tK').textContent = fmt(T) + ' K'; $('tC').textContent = fmt(T - 273.15) + ' °C';
+  const [name, bg, key] = stateOf(x); $('state').textContent = name; $('state').style.background = bg; bgKey = key;
+  $('ionPct').textContent = (x * 100 < 10 ? (x * 100).toFixed(1) : Math.round(x * 100)) + '%'; $('ionBar').style.width = x * 100 + '%';
+  $('tMark').style.left = (pT(T) * 100).toFixed(2) + '%';
+  $('hitN').textContent = hitsN; $('starPrev').textContent = '★'.repeat(starsFor(hitsN)) + '☆'.repeat(3 - starsFor(hitsN));
+}
+let wasMelted = false;
+function teach(x) {
+  if (melt === 1 && boil === 0) { wasMelted = true; once('shape', 'The wall melted and spread into a flat pool. A liquid takes the shape of its container.'); }
+  if (wasMelted && melt === 0) once('flat', 'It froze flat! A solid keeps the shape the liquid had. That is a new floor.');
+  if (updraftOn()) once('updraft', 'Hot gas rises above the hot plate: convection. Real tardigrades curl into a tun and get carried by the wind.');
+  if (!doorOpen && x >= 0.5) { doorOpen = true; sfx.door(); toast('Current flows through the plasma and the exit door opens. But the plasma shocks Tardi. Curl up, or cool it down first.', 7000); }
+  if (T <= TMIN && melt === 0) once('cold', 'The freezer stops at 20 K. Colder still, argon would just stay solid. It never forms a Bose–Einstein condensate.');
+}
+
+// ================= thermometer (log scale, like the physics: T grows by a factor per second) =================
+const LT0 = Math.log10(TMIN), LT1 = Math.log10(TMAX), pT = t => clamp((Math.log10(t) - LT0) / (LT1 - LT0), 0, 1);
+const T_ION1 = (() => { let lo = 2000, hi = 40000; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; ionFrac(m) < 0.01 ? lo = m : hi = m; } return lo; })();
+{
+  const P = t => (pT(t) * 100).toFixed(2) + '%';
+  $('tbar').style.setProperty('--tgrad', `linear-gradient(90deg,var(--solid) 0 ${P(TM)},var(--liquid) ${P(TM)} ${P(TB)},var(--gas) ${P(TB)} ${P(T_ION1)},var(--plasma) ${P(T50)})`);
+  for (const t of [TM, TB, T50]) { const e = document.createElement('i'); e.className = 'tk'; e.style.left = P(t); $('tbar').appendChild(e); }
+  $('tlab').innerHTML = `<span style="left:${P(TM)};transform:translateX(-50%)">83.8 · 87.3</span><span style="right:0">~${Math.round(T50 / 1000)},000 K</span>`;
+}
+
+// ================= state-change moments =================
+// Each moment is a threshold on the simulation's own state (melt progress, boil progress, ionized share)
+// with hysteresis: it fires once on the way up at `hi` and can fire back only after dropping to `lo`.
+const SLOW = 0.3, SLOW_HOLD = 2, CARD_S = 5, MIN_SHOW = 3, CHIP_S = 2.2;
+const ST = { solid: ['Solid', 'var(--solid)'], liquid: ['Liquid', 'var(--liquid)'], gas: ['Gas', 'var(--gas)'], plasma: ['Plasma', 'var(--plasma)'] };
+const MOMENTS = {
+  melting: { title: 'Melting', from: 'solid', to: 'liquid', T: () => TM,
+    why: 'The temperature stops rising while it melts: the heat goes into breaking the crystal apart. Only when the whole crystal has melted does it warm up again.' },
+  freezing: { title: 'Freezing', from: 'liquid', to: 'solid', T: () => TM,
+    why: 'The temperature holds at 83.8 K while it freezes: atoms lock into a crystal and give that heat back. The solid keeps the shape the liquid had.' },
+  boiling: { title: 'Boiling', from: 'liquid', to: 'gas', T: () => TB,
+    why: 'The temperature stops rising while it boils: the heat goes into pulling atoms free of each other. That takes 5.4 times the heat of melting, so it lasts longer.' },
+  condensing: { title: 'Condensing', from: 'gas', to: 'liquid', T: () => TB,
+    why: 'The temperature holds at 87.3 K while it condenses: slow gas atoms stick together again and give back the heat that boiled them.' },
+  ionizing: { title: 'Plasma forming', from: 'gas', to: 'plasma', T: () => T, approx: true,
+    why: 'Atoms now collide hard enough to knock electrons off (argon needs 15.76 eV each). About 1% are ionized here, and the share climbs fast as it heats.' },
+  plasma: { title: 'Plasma: half ionized', from: 'gas', to: 'plasma', T: () => T, approx: true,
+    why: 'About half the atoms have lost an electron. Free electrons and ions carry current, so the plasma conducts electricity and powers the exit door.' },
+  recombining: { title: 'Recombining', from: 'plasma', to: 'gas', T: () => T, approx: true,
+    why: 'As it cools, electrons fall back onto ions and the atoms turn neutral again. Below about 10,000 K, fewer than 1 in 200 argon atoms stays ionized.' },
+};
+const GATES = [
+  { v: () => melt, hi: 0.6, lo: 0.4, up: 'melting', down: 'freezing' },
+  { v: () => boil, hi: 0.6, lo: 0.4, up: 'boiling', down: 'condensing' },
+  { v: x => x, hi: 0.01, lo: 0.004, up: 'ionizing', down: 'recombining' },
+  { v: x => x, hi: 0.5, lo: 0.4, up: 'plasma', down: null },
+];
+const gateOn = new Uint8Array(GATES.length), momSeen = {}, momLog = [], momCtx = [$('momA').getContext('2d'), $('momB').getContext('2d')];
+let momQ = [], momCur = null, momAge = 0, momT = 0, momPlaceT = 0, chipT = 0, slowT = 0, ts = 1, rclock = 0;
+const tempK = (t, ap) => ap ? '≈ ' + (Math.round(t / 100) * 100).toLocaleString('en-US') + ' K' : fmt(t) + ' K';
+const tempC = (t, ap) => ap ? '≈ ' + (Math.round((t - 273.15) / 100) * 100).toLocaleString('en-US') + ' °C' : fmt(t - 273.15) + ' °C';
+const pillOf = k => `<i style="background:${ST[k][1]}">${ST[k][0]}</i>`;
+function moments(x, rdt) {
+  if (!won) GATES.forEach((gt, i) => {
+    const v = gt.v(x);
+    if (!gateOn[i] && v >= gt.hi) { gateOn[i] = 1; fireMoment(gt.up); }
+    else if (gateOn[i] && v <= gt.lo) { gateOn[i] = 0; if (gt.down) fireMoment(gt.down); }
+  });
+  if (momCur) {
+    momAge += rdt;
+    const m = MOMENTS[momCur];
+    drawModel(momCtx[0], m.from, rclock, momT); drawModel(momCtx[1], m.to, rclock, momT);
+    $('momBar').style.transform = `scaleX(${Math.max(0, 1 - momAge / CARD_S).toFixed(3)})`;
+    if ((momPlaceT -= rdt) <= 0) placeMoment();
+    if (momAge >= CARD_S || won) closeMoment();
+    else if (momQ.length && momAge >= MIN_SHOW) showMoment(momQ.shift());
+  } else if (momQ.length) showMoment(momQ.shift());
+  if (chipT > 0 && (chipT -= rdt) <= 0) $('chip').classList.remove('on');
+}
+function fireMoment(id) {
+  const first = !momSeen[id]; momSeen[id] = 1;
+  momLog.push({ t: rclock, id, T, first });
+  if (!first) return showChip(id);
+  if (momCur && momAge < MIN_SHOW) { momQ.push([id, T]); if (momQ.length > 2) momQ.shift(); }
+  else showMoment([id, T]);
+}
+function showMoment([id, Tfire]) {
+  const m = MOMENTS[id]; momT = m.approx ? Tfire : m.T();
+  $('momTitle').textContent = m.title;
+  $('momK').textContent = tempK(momT, m.approx); $('momC').textContent = tempC(momT, m.approx);
+  $('momSt').innerHTML = pillOf(m.from) + '→' + pillOf(m.to);
+  $('momWhy').textContent = m.why;
+  $('momHint').textContent = touch ? 'Tap anywhere to close' : 'Any key or click closes this';
+  momCur = id; momAge = 0; momPlaceT = 0; slowT = SLOW_HOLD; sfx.moment();
+  $('chip').classList.remove('on'); chipT = 0;
+  placeMoment(); $('mom').classList.add('on');
+}
+function closeMoment() {
+  $('mom').classList.remove('on'); momCur = null; slowT = 0; holdToast(false);
+}
+function dismissMoment() { if (momCur && momAge > 0.35) closeMoment(); }
+function showChip(id) {
+  const m = MOMENTS[id], c = $('chip');
+  c.textContent = `${m.title} · ${tempK(m.T(), m.approx)}`;
+  c.style.background = `linear-gradient(90deg,${ST[m.from][1]},${ST[m.to][1]})`;
+  c.classList.add('on'); chipT = CHIP_S; sfx.chip();
+}
+// near the top-centre, under the HUD cards if they are in the way; drops low if it would cover Tardi
+const missionCard = document.querySelector('.mission'), lowEls = ['.keys', '.pads', '.bubble'].map(q => document.querySelector(q));
+function placeMoment() {
+  momPlaceT = 0.3;
+  const el = $('mom'), w = el.offsetWidth, h = el.offsetHeight, l = (innerWidth - w) / 2, r = l + w, over = b => b.width && b.right > l - 6 && b.left < r + 6;
+  let top = 12; for (const e of [missionCard, readCard]) { const b = e.getBoundingClientRect(); if (over(b)) top = Math.max(top, b.bottom + 8); }
+  let floor = innerHeight - 12; for (const e of lowEls) { const b = e.getBoundingClientRect(); if (over(b) && getComputedStyle(e).display !== 'none') floor = Math.min(floor, b.top - 8); }
+  // how far the card would reach into a 40 px box around Tardi (0 = clear)
+  const low = floor - h, [tx, ty] = toScreen(tardi.x, tardi.y), into = y => tx > l - 40 && tx < r + 40 ? Math.max(0, Math.min(y + h, ty + 40) - Math.max(y, ty - 40)) : 0;
+  const goLow = low > top && into(top) > 0 && into(low) < into(top);
+  el.style.top = (goLow ? low : top) + 'px';
+  holdToast(goLow);
+}
+function win() {
+  won = true; sfx.win();
+  const s = starsFor(hitsN), secs = Math.round((performance.now() - t0) / 1000);
+  $('winStars').textContent = '★'.repeat(s) + '☆'.repeat(3 - s);
+  $('winText').textContent = `${hitsN} hit${hitsN === 1 ? '' : 's'} in ${Math.floor(secs / 60)} min ${secs % 60} s. ${s < 3 ? 'Three stars needs 2 hits or fewer: curl up when hot atoms fly, or cool the plasma before you walk through.' : 'A perfect crossing.'}`;
+  setTimeout(() => $('win').showModal(), 600);
+}
+const HINTS = [
+  'Hint 1: a solid is a wall. What happens to a wall of frozen argon if you heat it?',
+  'Hint 2: a liquid takes the shape of its container, and a solid keeps its shape. What shape would the pool freeze into? Stand somewhere safe first.',
+  'Hint 3: the hot plate lever is on the right wall. Hot gas rises above the plate, and a curled-up tun is light enough to ride it.',
+  'Hint 4: neutral gas does not conduct electricity, but plasma does. Keep heating, and protect Tardi while you wait.',
+];
+$('hintBtn').addEventListener('click', () => { toast(HINTS[hintI % HINTS.length], 9000); hintI++; });
+$('restartBtn').addEventListener('click', reset);
+$('soundBtn').addEventListener('click', () => { initAudio(); muted = !muted; if (master) master.gain.value = muted ? 0 : 0.5; $('soundBtn').textContent = muted ? 'Sound off' : 'Sound on'; });
+$('againBtn').addEventListener('click', () => { $('win').close(); reset(); });
+
+// ================= input =================
+const keyMap = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'up', w: 'up', W: 'up', ' ': 'up', ArrowDown: 'down', s: 'down', S: 'down', e: 'use', E: 'use' };
+function press(k, on) {
+  if (k === 'use') { if (on) keys.useP = 1; return; }
+  if (k === 'up' && on && !keys.up) keys.jumpP = 1;
+  keys[k] = on ? 1 : 0;
+}
+addEventListener('keydown', e => {
+  if (!e.repeat) dismissMoment();
+  if (e.target.closest && e.target.closest('dialog')) return;
+  if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return;
+  const k = keyMap[e.key]; if (!k) return;
+  initAudio(); e.preventDefault(); if (!e.repeat) press(k, true);
+});
+addEventListener('keyup', e => { const k = keyMap[e.key]; if (k && k !== 'use') press(k, false); });
+addEventListener('blur', () => { keys.left = keys.right = keys.up = keys.down = 0; });
+document.querySelectorAll('.pad button').forEach(b => {
+  const k = b.dataset.k;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); b.setPointerCapture(e.pointerId); press(k, true); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => press(k, false));
+});
+addEventListener('pointerdown', initAudio, { once: true });
+addEventListener('pointerdown', dismissMoment, true);
+
+// ================= loop =================
+let last = performance.now();
+// one game step. rdt is real time; the game runs at ts (0.3× slow motion for ~2 s when a moment card appears, then eases back)
+function tick(rdt) {
+  rclock += rdt;
+  if (slowT > 0) { slowT -= rdt; ts += (SLOW - ts) * Math.min(1, rdt * 12); }
+  else ts += (1 - ts) * Math.min(1, rdt * 2.2);
+  const dt = rdt * ts;
+  if (!won) heat(dt);
+  syncPhases();
+  const x = boil >= 1 ? ionFrac(T) : 0;
+  syncIons(x);
+  for (let s = 0; s < 3; s++) step(dt / 3, s === 2);
+  updateTardi(dt); keys.jumpP = 0; keys.useP = 0;
+  draw(dt, x, rdt); labels(dt); bubble(x); hud(x, rclock * 1000); teach(x); moments(x, rdt); ambience(dt, x);
+  U.uTint.value.lerp(TINT[bgKey], Math.min(1, dt * 1.5));
+  return x;
+}
+function frame(now) {
+  tick(Math.min(0.05, (now - last) / 1000)); last = now;
+  composer.render();
+  requestAnimationFrame(frame);
+}
+reset();
+/*DEBUG*/
+$('loading').remove();
+requestAnimationFrame(t => { last = t; frame(t); });
+}
+</script>
+</body>
+</html>

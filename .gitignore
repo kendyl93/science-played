@@ -1,0 +1,4 @@
+# Third-party images used only as local references (not ours to publish)
+refs/book-*.jpg
+refs/slopwater-*.jpg
+.DS_Store
