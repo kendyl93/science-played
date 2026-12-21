@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!--
-  THROWAWAY PROTOTYPE: look test only ("glowing micro-world" art direction for Tardi).
+  Look test only ("glowing micro-world" art direction for Tardi).
   No gameplay, no puzzle, no sound. Do not build on this file; it exists so the look can be approved or declined.
-  Layout mirrors prototype-tardi-level1.html (start ledge, crystal wall, exit ledge with door and electrodes).
+  Layout mirrors matter-1.html (start ledge, crystal wall, exit ledge with door and electrodes).
   Everything is procedural: no model files, no textures, no external assets apart from three@0.170.0.
 -->
 <html lang="en">
@@ -83,7 +83,7 @@ float caus(vec2 p, float t){
   return pow(1.-abs(v), 7.);
 }`;
 
-// ================= level layout (same grid as prototype-tardi-level1) =================
+// ================= level layout (same grid as matter-1.html) =================
 const A = 0.7, W = 43 * A, HT = 26 * A;
 const LEDGE_TOP = 7.0, EXIT_TOP = 14.0, EXIT_X0 = 35 * A;
 const OBST = [[-2, -2, 4.35, 7.1], [EXIT_X0 - 0.15, 12.0, W + 2, EXIT_TOP + 0.1]];
