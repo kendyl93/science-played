@@ -3,16 +3,19 @@
 Builds public/audio/ from the downloaded source packs. The originals are not in the repo (see CREDITS.md for where each
 one comes from). Re-run after changing a recipe:
 
-  python3 -I scripts/build-audio.py <folder with the unpacked sources>
+  python3 -I scripts/build-audio.py <folder with the unpacked sources> [--only name,name]
+
+`--only` rebuilds just the named effects and tracks (AAC encodes are repeatable, so a full run changes nothing that did not change).
 
 The folder holds: kenney_interfaceSounds/, sci-fi_sounds/, RPGsounds_Kenney/ (the unpacked Kenney zips, from OpenGameArt),
-fs/ (the Freesound previews, named as in FREESOUND below) and Penumbra.mp3, Unraveling.mp3.
+fs/ (the Freesound previews, named by their ids as in the recipes below) and the music MP3s: Penumbra.mp3, Unraveling.mp3, AndThenWeRest.mp3.
 Needs ffmpeg. Every effect is trimmed, filtered gently and peak-normalised to -3 dBFS, then written as mono AAC (.m4a).
 Music is loudness-normalised and written as 128 kbps stereo AAC.
 """
 import os, re, subprocess, sys
 
 SRC = os.path.abspath(sys.argv[1])
+ONLY = set(sys.argv[sys.argv.index('--only') + 1].split(',')) if '--only' in sys.argv else None
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'audio')
 K = lambda n: f'{SRC}/kenney_interfaceSounds/Audio/{n}.ogg'
 S = lambda n: f'{SRC}/sci-fi_sounds/Audio/{n}.ogg'
@@ -57,6 +60,13 @@ SFX = {
     'hum':        (S('spaceEngineLow_000'), 0, 5.0, 'lowpass=f=900', 0),
     # Freesound 482167, an underwater recording, looped by the kit: the swim
     'swim':       (F('482167_4838691-hq.mp3'), 20, 8.0, 'lowpass=f=1800', 0),
+    # Matter 1 (the states of matter). The loops are short and steady; the kit crossfades them at the seam.
+    'bubbles':    (F('370217_5051822-hq.mp3'), 2.0, 8.0, 'lowpass=f=3500', 0),    # Freesound 370217, boiling water loop
+    'steam':      (F('453462_612689-hq.mp3'), 6.0, 8.0, 'lowpass=f=4500', 0),     # Freesound 453462, steam pipes hiss
+    'wind':       (F('697217_7678208-hq.mp3'), 10.0, 8.0, 'lowpass=f=2500', 0),   # Freesound 697217, gentle wind: the rising air
+    'crackle':    (F('814061_16787921-hq.mp3'), 0.5, 7.0, 'highpass=f=90,lowpass=f=3000,acompressor=threshold=-32dB:ratio=6:attack=3:release=60', 0),   # Freesound 814061, hum and crackle: the plasma
+    'icecrack':   (F('262635_3175560-hq.mp3'), 0, 1.1, 'lowpass=f=3200', 0.3),    # Freesound 262635, ice cracking
+    'zap':        (F('136542_1206321-hq.mp3'), 0, 0.75, 'lowpass=f=2400', 0.4),   # Freesound 136542, a small electric zap, softened
 }
 
 
@@ -80,6 +90,8 @@ def length_of(pre, path):
 os.makedirs(f'{OUT}/sfx', exist_ok=True)
 os.makedirs(f'{OUT}/music', exist_ok=True)
 for name, (src, start, length, flt, fade) in SFX.items():
+    if ONLY and name not in ONLY:
+        continue
     pre = ['-ss', str(start)] + (['-t', str(length)] if length else [])
     chain = f'aformat=channel_layouts=mono,{flt}' if flt else 'aformat=channel_layouts=mono'
     # measure the peak of the filtered clip, then bring it to -3 dBFS and fade the end
@@ -90,7 +102,9 @@ for name, (src, start, length, flt, fade) in SFX.items():
     run(['ffmpeg', '-y', '-hide_banner', *pre, '-i', src, '-af', af, '-ar', '44100', '-ac', '1', '-c:a', 'aac', '-b:a', '80k', f'{OUT}/sfx/{name}.m4a'])
     print(f'sfx/{name}.m4a  {os.path.getsize(f"{OUT}/sfx/{name}.m4a") / 1024:.1f} KB  (peak was {pk:.1f} dB)')
 
-for name, src in (('penumbra', 'Penumbra.mp3'), ('unraveling', 'Unraveling.mp3')):
+for name, src in (('penumbra', 'Penumbra.mp3'), ('unraveling', 'Unraveling.mp3'), ('and-then-we-rest', 'AndThenWeRest.mp3')):
+    if ONLY and name not in ONLY:
+        continue
     # about -23 LUFS: the kit sets how loud the music sits under the effects
     run(['ffmpeg', '-y', '-hide_banner', '-i', f'{SRC}/{src}', '-vn', '-map_metadata', '-1', '-af', 'loudnorm=I=-23:TP=-2:LRA=11', '-ar', '44100', '-ac', '2', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', f'{OUT}/music/{name}.m4a'])
     print(f'music/{name}.m4a  {os.path.getsize(f"{OUT}/music/{name}.m4a") / 1048576:.2f} MB')

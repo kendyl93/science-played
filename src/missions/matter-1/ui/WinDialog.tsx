@@ -1,4 +1,5 @@
 import { WinCard } from '../../../components/WinCard'
+import { winCardSound } from '../../../components/winSound'
 import { useStore } from '../../../lib/store'
 import type { Matter1Game } from '../game'
 
@@ -10,5 +11,5 @@ export function WinDialog({ game }: { game: Matter1Game }) {
         r.stars < 3 ? 'Three stars needs 2 hits or fewer: curl up when hot atoms fly, or cool the plasma before you walk through.' : 'A perfect crossing.'
       }`
     : ''
-  return <WinCard hero="Tardi" chapter="matter" stars={r?.stars ?? null} message={message} reward={() => game.reward} onPlayAgain={() => game.reset()} />
+  return <WinCard hero="Tardi" chapter="matter" stars={r?.stars ?? null} message={message} reward={() => game.reward} onPlayAgain={() => game.reset()} sound={winCardSound} />
 }

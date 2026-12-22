@@ -142,7 +142,7 @@ export class Moments {
     const m = MOMENTS[id]
     this.age = 0
     this.slowT = SLOW_HOLD
-    this.host.sfx.moment()
+    this.host.emit({ type: 'moment', id })
     this.chip.set(null)
     this.chipT = 0
     this.current.set({ id, title: m.title, T: m.approx ? Tfire : m.T(this.sim), approx: !!m.approx, from: m.from, to: m.to, why: m.why })
@@ -163,6 +163,6 @@ export class Moments {
     const m = MOMENTS[id]
     this.chip.set({ title: m.title, T: m.T(this.sim), approx: !!m.approx, from: m.from, to: m.to })
     this.chipT = CHIP_S
-    this.host.sfx.chip()
+    this.host.emit({ type: 'chip', id })
   }
 }

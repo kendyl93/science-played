@@ -170,7 +170,7 @@ export function step(s: Sim, dt: number, collectBonds: boolean) {
         const k = t.curl ? 0.04 : 0.16
         t.vx += rv * nx * k
         t.vy += rv * ny * k
-        if (!t.curl && -rv > 5.5) hurt(s, 'Ouch! A hot gas atom slammed into Tardi.', -nx, -ny, 0)
+        if (!t.curl && -rv > 5.5) hurt(s, 'atom', 'Ouch! A hot gas atom slammed into Tardi.', -nx, -ny, 0)
       }
     }
     if (ion[i]) {

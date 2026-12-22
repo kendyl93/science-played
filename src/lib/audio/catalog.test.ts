@@ -1,7 +1,7 @@
 /// <reference types="node" />
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { MUSIC_CREDITS } from '../credits'
+import { EFFECT_CREDITS, MUSIC_CREDITS } from '../credits'
 import { AMBIENT, FILES, GROUPS, MUSIC, SOUNDS } from './catalog'
 
 const root = new URL('../../../', import.meta.url).pathname
@@ -34,9 +34,23 @@ describe('the sound catalogue', () => {
     }
   })
 
-  it('keeps the sound effects small enough to fetch with the screen (under half a megabyte in all)', () => {
-    const total = FILES.reduce((n, f) => n + statSync(`${root}public/audio/sfx/${f}.m4a`).size, 0)
-    expect(total).toBeLessThan(500_000)
+  it('keeps the sound effects small: each screen fetches a group under 600 KB, and the whole folder is under 900 KB', () => {
+    const size = (f: string) => statSync(`${root}public/audio/sfx/${f}.m4a`).size
+    expect(FILES.reduce((n, f) => n + size(f), 0)).toBeLessThan(900_000)
+    for (const [id, g] of Object.entries(GROUPS)) expect(g.reduce((n, f) => n + size(f), 0), id).toBeLessThan(600_000)
+  })
+
+  it('gives Matter 1 its own music, never Matter 2\'s Penumbra', () => {
+    expect(MUSIC.rest.file).toBe('and-then-we-rest')
+    expect(MUSIC.rest.file).not.toBe(MUSIC.penumbra.file)
+    expect(MUSIC.rest.file).not.toBe(MUSIC.unraveling.file)
+  })
+
+  it('has no file in the folders that the catalogue does not list (so CREDITS.md covers every file shipped)', () => {
+    const onDisk = readdirSync(`${root}public/audio/sfx`).map((f) => f.replace(/\.m4a$/, '')).sort()
+    expect(onDisk).toEqual([...FILES].sort())
+    const music = readdirSync(`${root}public/audio/music`).map((f) => f.replace(/\.m4a$/, '')).sort()
+    expect(music).toEqual(Object.values(MUSIC).map((t) => t.file).sort())
   })
 })
 
@@ -44,6 +58,13 @@ describe('CREDITS.md', () => {
   const credits = readFileSync(`${root}CREDITS.md`, 'utf8')
   it('carries the exact music lines the game shows', () => {
     for (const l of MUSIC_CREDITS) expect(credits).toContain(l)
+  })
+  it('credits every Freesound page it names the file of (each with its page address)', () => {
+    for (const id of ['370217', '453462', '697217', '814061', '262635', '136542']) expect(credits).toContain(`/sounds/${id}/`)
+    for (const name of ['Euphrosyyn', 'kyles', 'dhallcomposer', 'YouMightLikeThis', 'j_p_higgins', 'JoelAudio']) {
+      expect(credits, name).toContain(name)
+      expect(EFFECT_CREDITS.join(' '), name).toContain(name)
+    }
   })
   it('names the source of every sound file', () => {
     for (const f of FILES) expect(credits, f).toContain(`\`${f}\``)

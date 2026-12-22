@@ -43,6 +43,7 @@
 .m1 .pads{display:none;flex:1;justify-content:space-between;align-items:flex-end}
 .m1 button{min-height:44px;border:1px solid rgba(160,220,255,.28);border-radius:12px;padding:0 14px;font:600 14px "Sora",sans-serif;background:rgba(127,230,255,.18);color:var(--ink);cursor:pointer}
 .m1 button:hover{background:rgba(127,230,255,.28)}
+.m1 .soundbtn{display:inline-grid;place-items:center;width:44px;padding:0}
 .m1 button.alt{background:rgba(255,255,255,.06);border-color:rgba(160,220,255,.16)}
 .m1 :focus-visible{outline:2px solid var(--bec);outline-offset:2px}
 /* thermometer: log scale 20 K → 40,000 K, book state colours, threshold marks */

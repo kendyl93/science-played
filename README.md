@@ -29,7 +29,7 @@ All settled decisions are in [GAME_DESIGN.md](GAME_DESIGN.md). Terms are in [GLO
 ## Code
 - `src/missions/matter-1/`: the mission. `sim/` is the plain-TypeScript simulation, `game.ts` ties it to sound, toasts and state-change moments, `scene.ts` builds the 3D world, `ui/` holds the React overlays. `src/missions/matter-2/` is shaped the same way. `src/missions/index.ts` is the registry that maps a mission to its screen.
 - `src/components/`: the shared win card, the veil, the sound toggle and the credits panel.
-- `src/lib/audio/`: the shared sound kit (recorded music and effects, one remembered mute). `public/audio/` holds the built files; `scripts/build-audio.py` makes them from sources that are not in the repo. Music and effects are credited in [CREDITS.md](CREDITS.md). `?debug` exposes `window.__sound`.
+- `src/lib/audio/`: the shared sound kit (recorded music and effects, one remembered mute). `public/audio/` holds the built files; `scripts/build-audio.py` makes them from sources that are not in the repo. Matter 1 plays "And Then We Rest", Matter 2 "Penumbra" and "Unraveling"; every effect is recorded, none is generated. Music and effects are credited in [CREDITS.md](CREDITS.md). `?debug` exposes `window.__sound`.
 - `src/data/chapters.ts`: the 5 chapters (book colours) and their missions. `src/lib/save.ts`: best stars and unlocks in localStorage; `npm test` runs its unit tests.
 - `src/look/`: the shared look (post-processing, sky and fog, rocks, motes, Tardi). Read the header of `src/look/index.ts` first.
 - `src/map/`: the universe map's 3D scene (`planets.ts`, `space.ts`, `layout.ts`) and its pieces. `?debug` exposes `window.__map`.

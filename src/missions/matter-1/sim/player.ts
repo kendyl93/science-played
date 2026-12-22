@@ -2,13 +2,14 @@ import { clamp } from '../../../look'
 import { ionFrac } from './argon'
 import { A, COL_X0, COL_X1, DOOR, EXIT_TOP, LADDER } from './level'
 import { updraftOn } from './heat'
+import type { HitKind } from './host'
 import type { Lever, Sim } from './state'
 
 /** ★★★ for 0–2 hits, ★★ for up to 10, ★ for finishing */
 export const starsFor = (hits: number) => (hits <= 2 ? 3 : hits <= 10 ? 2 : 1)
 
 /** Tardi takes a hit: knockback only, no game over. A short cooldown stops hits from stacking. */
-export function hurt(s: Sim, msg: string, nx: number, ny: number, power: number) {
+export function hurt(s: Sim, kind: HitKind, msg: string, nx: number, ny: number, power: number) {
   const t = s.tardi
   if (t.hitCd > 0 || s.won) return
   s.hitsN++
@@ -16,7 +17,7 @@ export function hurt(s: Sim, msg: string, nx: number, ny: number, power: number)
   t.flash = 0.35
   t.vx += nx * power
   t.vy += ny * power
-  s.host.sfx.hit()
+  s.host.emit({ type: 'hit', kind })
   s.host.toast(msg, 2500)
 }
 
@@ -56,12 +57,14 @@ export function updateTardi(s: Sim, dt: number) {
   if (keys.down && !t.curl) {
     t.curl = true
     t.hw = t.hh = 0.38
+    s.host.emit({ type: 'curl', on: true })
   }
   if (!keys.down && t.curl && !s.boxHits(t.x, t.y + 0.05, 0.55, 0.42)) {
     t.curl = false
     t.hw = 0.55
     t.hh = 0.42
     t.y += 0.05
+    s.host.emit({ type: 'curl', on: false })
   }
   t.inLiquid = s.tLiquidNear >= 3
   const up = updraftOn(s)
@@ -98,7 +101,7 @@ export function updateTardi(s: Sim, dt: number) {
       t.vx += (move * 4.2 - t.vx) * Math.min(1, (t.ground ? 14 : 5) * dt)
       if (keys.jumpP && t.ground) {
         t.vy = 8.6
-        s.host.sfx.jump()
+        s.host.emit({ type: 'jump' })
       }
       if (inCol) t.vy += 12 * dt
     }
@@ -107,7 +110,7 @@ export function updateTardi(s: Sim, dt: number) {
   t.vy = clamp(t.vy + g * dt, -14, 9)
   moveTardi(s, dt)
   if (s.boxHits(t.x, t.y, t.hw * 0.7, t.hh * 0.7, true)) {
-    hurt(s, 'Trapped! Tardi was inside the liquid when it froze. Back to the start ledge.', 0, 0, 0)
+    hurt(s, 'trapped', 'Trapped! Tardi was inside the liquid when it froze. Back to the start ledge.', 0, 0, 0)
     t.hitCd = 0
     s.respawn()
     s.once('trapTip', '')
@@ -118,7 +121,7 @@ export function updateTardi(s: Sim, dt: number) {
   if (!t.curl && x > 0.02 && Math.random() < dt * 2.2 * x) {
     s.shockT = 0.15
     const a = Math.random() * 6.283
-    hurt(s, 'Zap! Charged plasma gave Tardi an electric shock. Curl up!', Math.cos(a), Math.abs(Math.sin(a)), 5)
+    hurt(s, 'shock', 'Zap! Charged plasma gave Tardi an electric shock. Curl up!', Math.cos(a), Math.abs(Math.sin(a)), 5)
   }
   if (s.doorOpen && !s.won && t.x + t.hw > DOOR.c * A - 0.1 && t.y > EXIT_TOP) win(s)
 }
@@ -135,20 +138,20 @@ function useLever(s: Sim) {
 
 function setLever(s: Sim, l: Lever, on: boolean) {
   l.on = on
-  s.host.sfx.click()
+  s.host.emit({ type: 'lever', kind: l.kind, on })
   if (!on) return
   const off = s.levers.filter((o) => o.on && (heats(l) ? cools(o) : heats(o)))
   off.forEach((o, k) => {
     o.on = false
     o.autoOff = 1.4
     o.autoOffSeq++
-    s.host.sfx.autoOff(0.07 + k * 0.12)
+    s.host.emit({ type: 'autoOff', delay: 0.07 + k * 0.12 })
   })
   if (off.length) s.host.toast(`${off.map((o) => o.name).join(' and ')} switched off: heating and cooling can't run at the same time.`, 3500)
 }
 
 function win(s: Sim) {
   s.won = true
-  s.host.sfx.win()
+  s.host.emit({ type: 'win' })
   s.host.win({ hits: s.hitsN, stars: starsFor(s.hitsN), secs: Math.round((performance.now() - s.t0) / 1000) })
 }

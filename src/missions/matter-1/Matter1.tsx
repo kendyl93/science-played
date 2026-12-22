@@ -27,7 +27,7 @@ export function Matter1() {
     return () => void (document.title = title)
   }, [])
 
-  // keyboard and the "first touch starts audio" rule
+  // keyboard (the first tap or key starts the audio: see App.tsx)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.repeat) game.moments.dismiss()
@@ -36,7 +36,6 @@ export function Matter1() {
       if (t?.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return
       const k = keyFor(e.key)
       if (!k) return
-      game.sound.init()
       e.preventDefault()
       if (!e.repeat) game.press(k, true)
     }
@@ -45,24 +44,27 @@ export function Matter1() {
       if (k && k !== 'use') game.press(k, false)
     }
     const onBlur = () => game.releaseAll()
-    const onPointerDown = () => game.sound.init()
     const dismiss = () => game.moments.dismiss()
     addEventListener('keydown', onKeyDown)
     addEventListener('keyup', onKeyUp)
     addEventListener('blur', onBlur)
-    addEventListener('pointerdown', onPointerDown, { once: true })
     addEventListener('pointerdown', dismiss, true)
     return () => {
       removeEventListener('keydown', onKeyDown)
       removeEventListener('keyup', onKeyUp)
       removeEventListener('blur', onBlur)
-      removeEventListener('pointerdown', onPointerDown)
       removeEventListener('pointerdown', dismiss, true)
       game.releaseAll()
     }
   }, [game])
 
   useEffect(() => () => game.dispose(), [game])
+
+  // the mission's sound: its files, the music (at the first tap, if there has not been one) and the steady loops
+  useEffect(() => {
+    game.audio.start()
+    return () => game.audio.stop()
+  }, [game])
 
   // ?debug on the address exposes the game for scripted checks
   useEffect(() => {

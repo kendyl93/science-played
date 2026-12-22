@@ -1,7 +1,8 @@
-import { save } from '../../lib/save'
+import { sound as sharedKit, type SoundKit } from '../../lib/audio'
+import { save as realSave, type Save } from '../../lib/save'
 import { createStore, type Store } from '../../lib/store'
 import { rewardFor, type Reward } from '../../planet/reward'
-import { Sound } from './audio'
+import { Matter1Audio } from './audio'
 import { fmt } from './format'
 import { ionFrac, pT, TMIN } from './sim/argon'
 import { heaterPower, heat, updraftOn } from './sim/heat'
@@ -13,6 +14,12 @@ import { starsFor, updateTardi } from './sim/player'
 import { settle } from './sim/settle'
 import { Sim } from './sim/state'
 import { Toasts } from '../../lib/toasts'
+
+/** what the game needs besides the screen: the sound kit (the shared one by default) and the save it reads and writes */
+export interface GameOptions {
+  kit?: SoundKit
+  save?: Pick<Save, 'bestStars' | 'recordFinish'>
+}
 
 export type MoodKey = 'cold' | 'solid' | 'liquid' | 'gas' | 'plasma'
 
@@ -54,7 +61,7 @@ export const keyFor = (key: string) => KEY_MAP[key]
  */
 export class Matter1Game {
   readonly sim: Sim
-  readonly sound = new Sound()
+  readonly audio: Matter1Audio
   readonly toasts: Toasts
   readonly moments: Moments
   readonly hud: Store<HudSnap>
@@ -76,13 +83,16 @@ export class Matter1Game {
   x = 0
 
   private hudT = 0
+  private cardWasOpen = false
+  private unsubCard: () => void = () => undefined
   private wasMelted = false
   private winTimer: ReturnType<typeof setTimeout> | undefined
   private readonly frameCbs = new Set<(rdt: number, dt: number) => void>()
 
-  constructor() {
+  constructor({ kit, save = realSave }: GameOptions = {}) {
+    this.audio = new Matter1Audio(kit ?? sharedKit)
     const host: Host = {
-      sfx: this.sound.sfx,
+      emit: (e) => this.audio.event(e),
       toast: (m, ms) => this.toasts.show(m, ms),
       holdToast: (on) => this.toasts.hold(on),
       win: (r) => {
@@ -97,6 +107,12 @@ export class Matter1Game {
     this.toasts = new Toasts(() => this.rclock)
     this.moments = new Moments(this.sim, host, () => this.rclock)
     this.hud = createStore<HudSnap>(this.snapshot(0))
+    // a card that closes (a tap, a key or its time) has its own soft sound
+    this.unsubCard = this.moments.current.subscribe(() => {
+      const open = this.moments.current.get() !== null
+      if (this.cardWasOpen && !open) this.audio.cardClosed()
+      this.cardWasOpen = open
+    })
     this.reset()
   }
 
@@ -111,6 +127,7 @@ export class Matter1Game {
     clearTimeout(this.winTimer)
     this.result.set(null)
     this.reward = null
+    this.audio.reset()
     this.toasts.show('Get Tardi to the exit door, top right. The crystal wall is in the way. Levers change the temperature of the whole box.')
   }
 
@@ -143,7 +160,7 @@ export class Matter1Game {
     this.updateHud(x, this.rclock * 1000)
     this.teach(x)
     this.moments.update(x, rdt)
-    this.sound.ambience(s, dt, x)
+    this.audio.frame(s, dt, rdt, x)
   }
 
   /** per-frame overlay callback (labels, the zoom bubble, the card's canvases); returns an unsubscribe */
@@ -199,7 +216,7 @@ export class Matter1Game {
     if (updraftOn(s)) s.once('updraft', 'Hot gas rises above the hot plate: convection. Real tardigrades curl into a tun and get carried by the wind.')
     if (!s.doorOpen && x >= 0.5) {
       s.doorOpen = true
-      s.host.sfx.door()
+      s.host.emit({ type: 'door' })
       s.host.toast('Current flows through the plasma and the exit door opens. But the plasma shocks Tardi. Curl up, or cool it down first.', 7000)
     }
     if (s.T <= TMIN && s.melt === 0) s.once('cold', 'The freezer stops at 20 K. Colder still, argon would just stay solid. It never forms a Bose–Einstein condensate.')
@@ -223,6 +240,7 @@ export class Matter1Game {
 
   hint() {
     const s = this.sim
+    this.audio.hint()
     this.toasts.show(HINTS[s.hintI % HINTS.length], 9000)
     s.hintI++
   }
@@ -230,7 +248,8 @@ export class Matter1Game {
   dispose() {
     clearTimeout(this.winTimer)
     this.toasts.dispose()
-    this.sound.close()
+    this.unsubCard()
+    this.audio.stop()
     this.frameCbs.clear()
   }
 }

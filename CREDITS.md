@@ -10,9 +10,11 @@ The same music lines show in the game: the map's **Credits** button.
 
 "Unraveling" by Scott Buckley – released under CC-BY 4.0. www.scottbuckley.com.au
 
-- Pages (licence read on each): https://www.scottbuckley.com.au/library/penumbra/ and https://www.scottbuckley.com.au/library/unraveling/. Licence: https://creativecommons.org/licenses/by/4.0/
-- Changes: re-encoded from the 320 kbps MP3 to 128 kbps AAC (`public/audio/music/penumbra.m4a`, `unraveling.m4a`) and levelled to a quiet, even loudness. The game fades them in and out and loops them with a crossfade. The music is not otherwise edited.
-- Where they play: Penumbra during Matter 2, "Into the atom". When neon is made it crossfades into Unraveling.
+"And Then We Rest" by Scott Buckley – released under CC-BY 4.0. www.scottbuckley.com.au
+
+- Pages (licence read on each): https://www.scottbuckley.com.au/library/penumbra/, https://www.scottbuckley.com.au/library/unraveling/ and https://www.scottbuckley.com.au/library/and-then-we-rest/. Licence: https://creativecommons.org/licenses/by/4.0/
+- Changes: re-encoded from the 320 kbps MP3 to 128 kbps AAC (`public/audio/music/penumbra.m4a`, `unraveling.m4a`, `and-then-we-rest.m4a`) and levelled to a quiet, even loudness. The game fades them in and out and loops them with a crossfade. The music is not otherwise edited.
+- Where they play: Penumbra during Matter 2, "Into the atom". When neon is made it crossfades into Unraveling. "And Then We Rest" plays during Matter 1, "Into the states of matter", and only there.
 
 ## Sound effects
 
@@ -59,5 +61,15 @@ Packs from OpenGameArt (https://opengameart.org/content/interface-sounds, https:
 | `boing` | "boing_01.flac" (one boing of the take) | a deleted Freesound user | https://freesound.org/people/deleted_user_229898/sounds/34852/ |
 | `whoosh`, `whoosh-rev` (the same, reversed) | "Broomstick whoosh 2 - Soft low OKM1" | Sadiquecat | https://freesound.org/people/Sadiquecat/sounds/816261/ |
 | `swim` | "Underwater Ambience.wav" (8 s, looped by the game) | Tim_Verberne | https://freesound.org/people/Tim_Verberne/sounds/482167/ |
+| `bubbles` | "SFX_BoilingWater_Loop.wav" (8 s, looped by the game) | Euphrosyyn | https://freesound.org/people/Euphrosyyn/sounds/370217/ |
+| `steam` | "industrial steam pipes hiss hum.flac" (8 s, looped by the game) | kyles | https://freesound.org/people/kyles/sounds/453462/ |
+| `wind` | "Looping Gentle Wind Ambience on an Open Desert Plain.wav" (8 s, looped by the game) | dhallcomposer | https://freesound.org/people/dhallcomposer/sounds/697217/ |
+| `crackle` | "ELECMisc-INT_NOISES-Electrical Hums And Crackles Of A Light Fixture With A Loose Light Bulb" (7 s, looped by the game; the hum filtered down and the crackle levelled up) | YouMightLikeThis | https://freesound.org/people/YouMightLikeThis/sounds/814061/ |
+| `icecrack` | "Ice Crack 1" | j_p_higgins | https://freesound.org/people/j_p_higgins/sounds/262635/ |
+| `zap` | "ELECTRIC_ZAP_001.wav" (low-passed to a soft zap) | JoelAudio | https://freesound.org/people/JoelAudio/sounds/136542/ |
 
 The Freesound files are the sites' 128 kbps MP3 previews, so the effects are as clean as those.
+
+### Where Matter 1 uses them
+
+Matter 1 plays recorded sound only: Tardi's feet (`step1`, `step2`), the hop (`whoosh`), curling and uncurling (`cloth`), the levers (`latch`, `tock`, `nope`), the cards and chips (`open`, `close`, `chime` at a pitch for each change, with `icecrack`, `drop`, `drop2`, `glass2`, `whoosh`, `whoosh-rev`, `zap`, `harp` under them), the shocks and hits (`zap`, `thud`), the exit door (`latch`, `confirm`), the win card (`harp`, `chime`, `glock`, `button`), and the steady loops: `bubbles` while it boils, `steam` for the gas, `wind` for the rising air, `crackle` for the plasma, `swim` in the liquid.

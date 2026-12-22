@@ -8,7 +8,7 @@
 export const FILES = [
   'chime', 'glock', 'bowl', 'harp', 'thud', 'boing', 'whoosh', 'whoosh-rev', 'button', 'select', 'settle', 'open', 'close',
   'up', 'down', 'tock', 'glass', 'glass2', 'ripple', 'pluck', 'confirm', 'drop', 'drop2', 'question', 'nope', 'cloth',
-  'step1', 'step2', 'latch', 'hum', 'swim',
+  'step1', 'step2', 'latch', 'hum', 'swim', 'bubbles', 'steam', 'wind', 'crackle', 'icecrack', 'zap',
 ] as const
 export type FileId = (typeof FILES)[number]
 
@@ -23,7 +23,7 @@ export interface SoundDef {
 /** a semitone step as a playback speed */
 export const semi = (n: number) => Math.pow(2, n / 12)
 
-/** Every cue, by name. Matter 2, the map and the planet view all play from this one table. */
+/** Every cue, by name. Matter 1, Matter 2, the map and the planet view all play from this one table. */
 export const SOUNDS = {
   // buttons and cards (every screen)
   button: { file: 'button', gain: 0.55 },
@@ -76,6 +76,20 @@ export const SOUNDS = {
   play: { file: 'confirm', gain: 0.5, rate: 0.9 },
   unlock: { file: 'latch', gain: 0.6 },
   unlockHarp: { file: 'harp', gain: 0.5, rate: 0.9 },
+  // Matter 1: Tardi, the levers, the argon and the plasma
+  pitter1: { file: 'step1', gain: 0.26, rate: 2 },
+  pitter2: { file: 'step2', gain: 0.26, rate: 1.9 },
+  hop: { file: 'whoosh', gain: 0.2, rate: 1.8 },
+  land: { file: 'thud', gain: 0.22, rate: 1.6 },
+  leverHeat: { file: 'latch', gain: 0.55, rate: 0.9 },
+  leverCool: { file: 'latch', gain: 0.55, rate: 1.25 },
+  leverOff: { file: 'tock', gain: 0.5 },
+  icecrack: { file: 'icecrack', gain: 0.5 },
+  zap: { file: 'zap', gain: 0.35 },
+  drip: { file: 'drop', gain: 0.3 },
+  bubble: { file: 'drop2', gain: 0.35, rate: 1.5 },
+  tinkle: { file: 'glass2', gain: 0.2 },
+  through: { file: 'confirm', gain: 0.4, rate: 1.1 },
 } as const satisfies Record<string, SoundDef>
 export type SoundId = keyof typeof SOUNDS
 
@@ -83,13 +97,25 @@ export type SoundId = keyof typeof SOUNDS
 export const AMBIENT = {
   swim: { file: 'swim', gain: 0.5 },
   hum: { file: 'hum', gain: 0.45 },
+  // Matter 1: levelled by measured loudness so that each sits well under the effects at full
+  bubbles: { file: 'bubbles', gain: 0.55 },
+  steam: { file: 'steam', gain: 0.16 },
+  wind: { file: 'wind', gain: 0.4 },
+  crackle: { file: 'crackle', gain: 0.6 },
 } as const satisfies Record<string, { file: FileId; gain: number }>
 export type AmbientId = keyof typeof AMBIENT
 
-/** the files each screen needs, fetched when it opens (small: the whole sfx folder is under half a megabyte) */
+/** the files only Matter 1 plays */
+const MATTER1_ONLY: readonly FileId[] = ['bubbles', 'steam', 'wind', 'crackle', 'icecrack', 'zap']
+
+/** the files each screen needs, fetched when it opens (small: a screen's group is a few hundred kilobytes, the whole folder under 0.9 MB) */
 export const GROUPS = {
   ui: ['button', 'select', 'whoosh', 'whoosh-rev', 'question', 'step1', 'step2', 'confirm', 'glock', 'latch', 'harp'],
-  matter2: FILES.filter((f) => f !== 'whoosh-rev' && f !== 'step1' && f !== 'step2' && f !== 'latch'),
+  matter2: FILES.filter((f) => !MATTER1_ONLY.includes(f) && f !== 'whoosh-rev' && f !== 'step1' && f !== 'step2' && f !== 'latch'),
+  matter1: [
+    'button', 'select', 'whoosh', 'whoosh-rev', 'question', 'step1', 'step2', 'confirm', 'glock', 'latch', 'harp', 'chime', 'glass', 'glass2',
+    'drop', 'drop2', 'thud', 'cloth', 'tock', 'nope', 'open', 'close', 'swim', 'bubbles', 'steam', 'wind', 'crackle', 'icecrack', 'zap',
+  ],
 } as const satisfies Record<string, readonly FileId[]>
 export type GroupId = keyof typeof GROUPS
 
@@ -97,6 +123,8 @@ export type GroupId = keyof typeof GROUPS
 export const MUSIC = {
   penumbra: { file: 'penumbra', level: 0.34, title: 'Penumbra' },
   unraveling: { file: 'unraveling', level: 0.34, title: 'Unraveling' },
+  /** Matter 1's music: the seabed (never Penumbra, which is Matter 2's) */
+  rest: { file: 'and-then-we-rest', level: 0.34, title: 'And Then We Rest' },
 } as const
 export type TrackId = keyof typeof MUSIC
 

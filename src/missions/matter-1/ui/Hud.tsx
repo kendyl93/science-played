@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { SoundToggle } from '../../../components/SoundToggle'
 import { useStore } from '../../../lib/store'
 import { drawModel, type ModelState } from '../bubble'
 import { ST, tempK } from '../format'
@@ -13,7 +14,6 @@ const P = (t: number) => (pT(t) * 100).toFixed(2) + '%'
 const TGRAD = `linear-gradient(90deg,var(--solid) 0 ${P(TM)},var(--liquid) ${P(TM)} ${P(TB)},var(--gas) ${P(TB)} ${P(T_ION1)},var(--plasma) ${P(T50)})`
 
 const MissionCard = memo(function MissionCard({ game }: Props) {
-  const [muted, setMuted] = useState(false)
   return (
     <section className="card mission">
       <p className="tag">Science, Played · Matter · Mission 1</p>
@@ -21,8 +21,8 @@ const MissionCard = memo(function MissionCard({ game }: Props) {
       <p>Get Tardi the tardigrade to the exit door, top right. A crystal wall of frozen argon is in the way.</p>
       <div className="row">
         <button className="alt" onClick={() => game.hint()}>Hint</button>
-        <button className="alt" onClick={() => game.reset()}>Restart</button>
-        <button className="alt" onClick={() => setMuted(game.sound.toggleMute())}>{muted ? 'Sound off' : 'Sound on'}</button>
+        <button className="alt" onClick={() => { game.audio.button(); game.reset() }}>Restart</button>
+        <SoundToggle className="alt soundbtn" />
       </div>
     </section>
   )
@@ -111,7 +111,6 @@ function PadButton({ game, k, label, aria }: Props & { k: 'left' | 'right' | 'do
       aria-label={aria}
       onPointerDown={(e) => {
         e.preventDefault()
-        game.sound.init()
         e.currentTarget.setPointerCapture(e.pointerId)
         game.press(k, true)
       }}
