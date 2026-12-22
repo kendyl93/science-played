@@ -55,3 +55,17 @@ export const LOCKED = {
   tun: 'Charge and tun lock each other out: turn the charge off to curl up.',
   charge: 'Curled in a tun, Tardi cannot flip its charge. Uncurl first ({T}).',
 }
+
+export const EXIT_OPEN = 'The glow opened an exit. Tap it, or fly Tardi into the light.'
+
+/** the neon card: every orbital full is what makes the atom stable, and why neon glows red-orange */
+export const FINALE_CARD = {
+  title: 'Full orbitals = stable',
+  why: 'Neon has 10 protons and 10 electrons, and every orbital holds the 2 it can. With nowhere to put another electron and nothing to share, it hardly reacts with anything. Shaken by electricity, its atoms give off the red-orange light of a neon sign (its strongest lines are near 640 nm).',
+}
+
+/** the captions of the zoom intro */
+export const INTRO_TEXT = {
+  fall: 'Tardi lands in the electron cloud, and drifts down through it. An atom is almost all empty space: its nucleus is about 60,000 times narrower than the atom itself.',
+  short: 'Tap to skip',
+}

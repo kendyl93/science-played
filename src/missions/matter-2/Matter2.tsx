@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import './matter2.css'
+import { useStore } from '../../lib/store'
 import { Matter2Game } from './game'
 import { Stage } from './Stage'
 import { Hud } from './ui/Hud'
+import { IntroOverlay } from './ui/Intro'
 import { Labels } from './ui/Labels'
 import { WinDialog } from './ui/WinDialog'
 
@@ -18,6 +20,7 @@ export function Matter2() {
   }))
   const [game] = useState(() => new Matter2Game(env))
   const [ready, setReady] = useState(false)
+  const intro = useStore(game.introView)
 
   useEffect(() => {
     const title = document.title
@@ -39,6 +42,17 @@ export function Matter2() {
       const t = e.target as Element | null
       if (t?.closest?.('dialog')) return
       const key = e.key.toLowerCase()
+      game.sound.init()
+      const zoom = game.drive.intro
+      if (!zoom.done) {
+        // the zoom intro: Space, Enter, W, the up arrow or + zoom in while held; any key skips the 3 s version
+        if (t?.tagName === 'BUTTON' && (key === ' ' || key === 'enter')) return
+        if (zoom.mode === 'short') game.skipIntro()
+        else if (key === ' ' || key === 'enter' || key === 'w' || key === 'arrowup' || key === '+' || key === '=') zoom.press(true)
+        else return
+        e.preventDefault()
+        return
+      }
       if (t?.tagName === 'BUTTON' && (key === ' ' || key === 'enter')) return
       if ('wasdrf'.includes(key) && key.length === 1) down.add(key)
       else if (key.startsWith('arrow')) down.add(key)
@@ -54,17 +68,22 @@ export function Matter2() {
       sync()
     }
     const onKeyUp = (e: KeyboardEvent) => {
+      game.drive.intro.press(false)
       down.delete(e.key.toLowerCase())
       sync()
     }
+    const onPointerDown = () => game.sound.init()
     const onBlur = () => {
+      game.drive.intro.press(false)
       down.clear()
       game.releaseKeys()
     }
     addEventListener('keydown', onKeyDown)
     addEventListener('keyup', onKeyUp)
     addEventListener('blur', onBlur)
+    addEventListener('pointerdown', onPointerDown)
     return () => {
+      removeEventListener('pointerdown', onPointerDown)
       removeEventListener('keydown', onKeyDown)
       removeEventListener('keyup', onKeyUp)
       removeEventListener('blur', onBlur)
@@ -84,8 +103,14 @@ export function Matter2() {
     <div className="m2">
       <Stage game={game} small={env.small} reduced={env.reduced} onReady={() => setReady(true)} />
       {!ready && <div className="loading">Shrinking Tardi…</div>}
-      <Labels game={game} />
-      <Hud game={game} />
+      {intro.phase === 'done' ? (
+        <>
+          <Labels game={game} />
+          <Hud game={game} />
+        </>
+      ) : (
+        <IntroOverlay game={game} />
+      )}
       <WinDialog game={game} />
     </div>
   )

@@ -12,6 +12,10 @@ export interface Post {
   setSize(width: number, height: number, dpr: number): void
   /** Look time, so the grain moves. */
   setTime(t: number): void
+  /** Change the bloom while running (strength, radius, threshold); a mission lifts it for a glow. */
+  setBloom(strength: number, radius: number, threshold: number): void
+  /** Change the colour grade while running. */
+  setGrade(r: number, g: number, b: number): void
   dispose(): void
 }
 
@@ -74,6 +78,14 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     },
     setTime: (t) => {
       fin.uniforms.uTime.value = t
+    },
+    setBloom(strength, radius, threshold) {
+      bloom.strength = strength
+      bloom.radius = radius
+      bloom.threshold = threshold
+    },
+    setGrade(r, g, b) {
+      fin.uniforms.uGrade.value.set(r, g, b)
     },
     dispose: () => composer.dispose(),
   }

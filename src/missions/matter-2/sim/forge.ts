@@ -278,6 +278,13 @@ export class Forge {
     t.fly = { target: { type: 'orbital', id }, pos: [...pos] }
     return true
   }
+  /** After the neon win, fly to the exit. The one flight a won run allows (the rules of the forge are over; the finale begins). */
+  flyToExit(pos: Vec3): boolean {
+    const t = this.tardi
+    if (!this.won || t.setting === 'tun') return false
+    t.fly = { target: { type: 'point' }, pos: [...pos] }
+    return true
+  }
   flyToPoint(pos: Vec3): boolean {
     const t = this.tardi
     if (t.setting === 'tun' || this.won) return false

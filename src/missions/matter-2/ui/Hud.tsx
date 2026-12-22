@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../../../lib/store'
 import type { Matter2Game } from '../game'
+import { Cards } from './Cards'
 import { GOAL } from '../sim/elements'
 
 type Props = { game: Matter2Game }
@@ -61,10 +62,12 @@ function Readout({ game }: Props) {
 
 function Nav({ game }: Props) {
   const navigate = useNavigate()
+  const [muted, setMuted] = useState(game.sound.muted)
   return (
     <div className="nav">
       <button className="alt" onClick={() => navigate('/matter')}>← Planet</button>
       <button className="alt" onClick={() => game.reset()}>Restart</button>
+      <button className="alt" aria-pressed={!muted} onClick={() => setMuted(game.sound.toggleMute())}>{muted ? 'Sound off' : 'Sound on'}</button>
     </div>
   )
 }
@@ -74,20 +77,6 @@ function Toast({ game }: Props) {
   return (
     <div className={'toast' + (t.on ? ' on' : '')} role="status">
       {t.text}
-    </div>
-  )
-}
-
-/** The first time a kind of bounce happens: the game slows, and one sentence says why. After that, only the chip above. */
-function BounceCard({ game }: Props) {
-  const c = useStore(game.card)
-  if (!c) return null
-  return (
-    <div className="bcard" role="alert">
-      <div className="bk">Slip +1 · a bounce, Tardi is fine</div>
-      <h3>{c.title}</h3>
-      <p>{c.why}</p>
-      <button onClick={() => game.dismissCard()}>Got it</button>
     </div>
   )
 }
@@ -150,7 +139,7 @@ export function Hud({ game }: Props) {
         <Nav game={game} />
       </div>
       <div className="mid">
-        <BounceCard game={game} />
+        <Cards game={game} />
       </div>
       <div className="bottom">
         <Toast game={game} />

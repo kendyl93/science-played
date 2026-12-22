@@ -44,7 +44,7 @@ export function Stage(props: StageProps) {
 function World({ game, small, reduced, onReady }: StageProps) {
   const { gl, scene, camera, size } = useThree()
   const dpr = useThree((s) => s.viewport.dpr)
-  const world = useMemo(() => createMatter2World({ small, reduced }, camera as THREE.PerspectiveCamera, game.orbit, game.forge), [camera, game, small, reduced])
+  const world = useMemo(() => createMatter2World({ small, reduced }, camera as THREE.PerspectiveCamera, game.orbit, game.forge, game.drive), [camera, game, small, reduced])
   const post = useMemo(() => createPost(gl, scene, camera, { small, ...PALETTE.post }), [gl, scene, camera, small])
 
   useEffect(() => {
@@ -69,10 +69,40 @@ function World({ game, small, reduced, onReady }: StageProps) {
 
   // drag, on a mouse or a finger, orbits the camera. One pointer at a time; a second finger is ignored.
   // A press that barely moves and lets go quickly is a tap, not a drag: it sends Tardi to whatever is under it.
+  // During the zoom intro the same canvas takes a scroll or a two-finger pinch as the zoom; on the 3 s version a tap skips it.
   useEffect(() => {
     const el = gl.domElement
     let id = -1, lx = 0, ly = 0, lt = 0, sx = 0, sy = 0, st = 0, moved = 0
+    const fingers = new Map<number, [number, number]>()
+    let span = 0
+    const spread = () => {
+      const [a, b] = [...fingers.values()]
+      return Math.hypot(a[0] - b[0], a[1] - b[1])
+    }
+    const intro = () => game.drive.intro
+    const wheel = (e: WheelEvent) => {
+      if (intro().done) return
+      e.preventDefault()
+      // a wheel notch is about 100 px of delta: ten notches cross one segment. The zoom never goes back.
+      intro().nudge(Math.abs(e.deltaY) / 1000)
+    }
+    const introDown = (e: PointerEvent) => {
+      if (intro().mode === 'short') return void game.skipIntro()
+      fingers.set(e.pointerId, [e.clientX, e.clientY])
+      if (fingers.size === 2) span = spread()
+    }
+    const introMove = (e: PointerEvent) => {
+      if (!fingers.has(e.pointerId)) return
+      fingers.set(e.pointerId, [e.clientX, e.clientY])
+      if (fingers.size === 2) {
+        const now = spread()
+        intro().nudge(Math.abs(now - span) / 320)
+        span = now
+      }
+    }
+    const introUp = (e: PointerEvent) => void fingers.delete(e.pointerId)
     const down = (e: PointerEvent) => {
+      if (!intro().done) return introDown(e)
       if (id !== -1 || (e.pointerType === 'mouse' && e.button !== 0)) return
       id = e.pointerId
       lx = sx = e.clientX
@@ -88,6 +118,7 @@ function World({ game, small, reduced, onReady }: StageProps) {
       game.orbit.begin()
     }
     const move = (e: PointerEvent) => {
+      if (!intro().done) return introMove(e)
       if (e.pointerId !== id) return
       moved = Math.max(moved, Math.hypot(e.clientX - sx, e.clientY - sy))
       game.orbit.drag(e.clientX - lx, e.clientY - ly, (e.timeStamp - lt) / 1000, el.clientHeight)
@@ -96,6 +127,7 @@ function World({ game, small, reduced, onReady }: StageProps) {
       lt = e.timeStamp
     }
     const up = (e: PointerEvent) => {
+      introUp(e)
       if (e.pointerId !== id) return
       id = -1
       el.style.cursor = 'grab'
@@ -109,7 +141,9 @@ function World({ game, small, reduced, onReady }: StageProps) {
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
     el.addEventListener('pointercancel', up)
+    el.addEventListener('wheel', wheel, { passive: false })
     return () => {
+      el.removeEventListener('wheel', wheel)
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)
@@ -125,6 +159,8 @@ function World({ game, small, reduced, onReady }: StageProps) {
     game.update(rdt)
     world.update(rdt)
     post.setTime(world.time)
+    post.setBloom(...world.fx.bloom)
+    post.setGrade(...world.fx.grade)
     gl.info.reset()
     post.render()
     game.afterDraw()

@@ -57,7 +57,7 @@ export function addCloud(look: Look, parent: THREE.Object3D, o: CloudOptions) {
 export function pointsMat(u: LookUniforms, shape: number, mode = 0) {
   return new THREE.ShaderMaterial({
     defines: { SHAPE: shape, MODE: mode },
-    uniforms: { uTime: u.uTime, uTint: u.uTint, uScale: u.uScale, uGain: { value: 1 }, ...fogU() },
+    uniforms: { uTime: u.uTime, uTint: u.uTint, uScale: u.uScale, uWash: u.uWash, uWashCol: u.uWashCol, uGain: { value: 1 }, ...fogU() },
     fog: true,
     transparent: true,
     depthWrite: false,
@@ -65,7 +65,7 @@ export function pointsMat(u: LookUniforms, shape: number, mode = 0) {
     vertexShader:
       GL +
       `
-    uniform float uTime, uScale, uGain; uniform vec3 uTint;
+    uniform float uTime, uScale, uGain, uWash; uniform vec3 uTint, uWashCol;
     attribute vec3 aCol; attribute float aSize, aA, aSeed;
     varying vec3 vCol; varying float vA;
     void main(){
@@ -101,7 +101,7 @@ export function pointsMat(u: LookUniforms, shape: number, mode = 0) {
       #else
         gl_PointSize=min(aSize*uScale/-mv.z, 480.);
       #endif
-      vCol=col; vA=a*uGain*(1.-fogF(-mv.z));
+      vCol=mix(col, uWashCol*dot(col,vec3(.3333)), uWash); vA=a*uGain*(1.-fogF(-mv.z));
     }`,
     fragmentShader: `
     varying vec3 vCol; varying float vA;

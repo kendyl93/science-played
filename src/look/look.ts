@@ -11,6 +11,9 @@ export interface LookUniforms {
   uTint: { value: THREE.Color }
   /** pixels per world unit at distance 1, so points scale with the screen */
   uScale: { value: number }
+  /** a wash over every point sprite: 0 leaves them alone, 1 repaints them in `uWashCol` at their own brightness (Matter 2's neon glow) */
+  uWash: { value: number }
+  uWashCol: { value: THREE.Color }
 }
 
 export interface LookOptions {
@@ -37,7 +40,7 @@ export class Look implements Rng {
   constructor({ small, reduced, tint }: LookOptions) {
     this.small = small
     this.reduced = reduced
-    this.u = { uTime: { value: 0 }, uTint: { value: tint ?? lin(0.16, 1.5, 0.42) }, uScale: { value: 1 } }
+    this.u = { uTime: { value: 0 }, uTint: { value: tint ?? lin(0.16, 1.5, 0.42) }, uScale: { value: 1 }, uWash: { value: 0 }, uWashCol: { value: lin(1, 1, 1) } }
     const r = makeRng()
     this.rnd = r.rnd
     this.RR = r.RR

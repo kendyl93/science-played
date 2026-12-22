@@ -5,7 +5,10 @@ import { framingDistance } from './orbit'
 import type { Forge, Particle } from './sim/forge'
 import { FORGE } from './sim/forge'
 import type { Projector } from './sim/pick'
-import { color, DUST, FREE, GAIN, HAZE, HAZE_SHARE, PALETTE } from './palette'
+import { color, DUST, FREE, GAIN, HAZE, HAZE_SHARE, NEON, PALETTE } from './palette'
+import { createIntroWorld, LAND } from './introScene'
+import { ease, M_PER_UNIT, STOPS, type Intro } from './sim/intro'
+import type { Finale } from './sim/finale'
 import { DUST_SHARE, NUCLEON_R, ORBITAL_IDS, dustPoint, packNucleus, sampleOrbital, type OrbitalId, type Vec3 } from './sim/atom'
 
 /** the camera's vertical field of view; the Stage sets it on the camera */
@@ -33,12 +36,29 @@ export interface Matter2World {
   readonly orbitals: Record<OrbitalId, OrbitalView>
   /** how many things the scene draws, for scripted checks */
   readonly objects: number
+  /** what the post chain should do this frame: bloom (strength, radius, threshold) and the colour grade; the stage reads it */
+  readonly fx: { bloom: [number, number, number]; grade: [number, number, number] }
+  /** where the exit's gate is, in the world (null until the finale opens it) */
+  readonly exit: Vec3 | null
   /** stop listening to the forge */
   dispose(): void
 }
 
+/** the zoom intro and the finale: the scene draws them from these, and never changes them */
+export interface Drive {
+  intro: Intro
+  finale: Finale
+}
+
 /** Tardi's body is built for a 0.8 scale; the atom is bigger than Matter 1's box */
 const TARDI_SCALE = 1.19
+/** in the zoom intro's world Tardi is a little smaller, and the fall starts this far above where play begins */
+const ZOOM_TARDI = 1.05
+const FALL_HEIGHT = 16
+/** the haze at the start of the fall: the amber of the cloud he lands in */
+const FALL_FOG = [0.17, 0.095, 0.03]
+/** the exit's gate: how far its ring reaches */
+const GATE_R = 1.9
 
 const dirOn = (r: Rng): Vec3 => {
   const z = r.RR(-1, 1), t = r.RR(0, Math.PI * 2), q = Math.sqrt(1 - z * z)
@@ -50,16 +70,19 @@ const dirOn = (r: Rng): Vec3 => {
  * dust, six electrons, an amber haze with light falling through, faint distant atoms and Tardi floating by a lobe.
  * The camera is driven here from the `Orbit`.
  */
-export function createMatter2World(opts: { small: boolean; reduced: boolean }, camera: THREE.PerspectiveCamera, orbit: Orbit, forge: Forge): Matter2World {
+export function createMatter2World(opts: { small: boolean; reduced: boolean }, camera: THREE.PerspectiveCamera, orbit: Orbit, forge: Forge, drive: Drive): Matter2World {
   const look = new Look(opts)
   const { small, reduced, RR, u: U } = look
+  // `top` holds the forge's world (`root`), the zoom intro's world, Tardi, and the haze over the screen
+  const top = new THREE.Group()
   const root = new THREE.Group()
+  top.add(root)
   const add = <T extends THREE.Object3D>(o: T) => (root.add(o), o)
   const Q = small ? 0.45 : 1 // the particle budget
   const P = PALETTE
 
   const fog = new THREE.FogExp2(color(P.fog), P.fogDensity)
-  addSkyDome(look, root, {
+  const sky = addSkyDome(look, root, {
     top: color(P.sky.top), mid: color(P.sky.mid), bottom: color(P.sky.bottom), nebulaA: color(P.sky.nebulaA), nebulaB: color(P.sky.nebulaB),
     glow: color(P.sky.glow), glowDir: new THREE.Vector3(...P.sky.glowDir),
   })
@@ -368,22 +391,73 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
   }
 
   // ---- light falling through, like a cathedral, with dust caught in it ----
-  addBeams(look, root, {
+  const beams = addBeams(look, root, {
     n: 9, dir: [0.18, -1, 0.12], color: P.beams.color, length: [45, 70], width: [1.5, 4.5], spread: 13, motes: Math.round(900 * Q), moteColor: P.beams.moteColor,
   })
 
   // ---- Tardi, shrunk, flying where the forge sends it ----
   const tardi = createTardi(look)
-  const pivot = add(new THREE.Group())
+  // Tardi is drawn in the zoom intro's world as well as the forge's, so he hangs on `top`
+  const pivot = new THREE.Group()
+  top.add(pivot)
   pivot.scale.setScalar(TARDI_SCALE)
   pivot.add(tardi.root)
 
+  // ---- the neon glow of the finale: light flooding the haze, and the gate it opens ----
+  const neonHaze = addCloud(look, root, {
+    n: Math.round(240 * Q + 30), sample: () => { const d = dirOn(look), r = Math.pow(look.rnd(), 0.7) * 13; return [d[0] * r, d[1] * r, d[2] * r] },
+    color: NEON.light, size: [4, 10], alpha: [0.014, 0.034], shape: 0, mode: 5, order: 2,
+  })
+  const neonMat = neonHaze.material as THREE.ShaderMaterial
+  neonMat.uniforms.uGain.value = 0
+  const GATE_N = 56, SWIRL_N = 44
+  const gateRing = pointsGeo(GATE_N), gateSwirl = pointsGeo(SWIRL_N), gateCore = pointsGeo(3)
+  // the gate keeps its own colours: the neon wash that turns the atom red-orange does not touch it
+  const ownColours = (m: THREE.ShaderMaterial) => ((m.uniforms.uWash = { value: 0 }), m)
+  addPoints(root, gateRing, ownColours(look.pointsMat(2, 0)), 9)
+  addPoints(root, gateSwirl, ownColours(look.pointsMat(0, 0)), 8)
+  addPoints(root, gateCore, ownColours(look.pointsMat(0, 0)), 8)
+  const skyMat = sky.material as THREE.ShaderMaterial
+  const skyGlow0 = skyMat.uniforms.uGlow.value.clone() as THREE.Color
+  const beamsMat = beams.material as THREE.ShaderMaterial
+  const beams0 = beamsMat.uniforms.uCol.value.clone() as THREE.Color
+
+  // ---- a haze over the whole screen: the cloud of the atom Tardi falls through, the flashes between the stops ----
+  const veilMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: { uAmt: { value: 0 }, uCol: { value: new THREE.Color() }, uTime: U.uTime },
+    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
+    fragmentShader:
+      GL +
+      `uniform float uAmt, uTime; uniform vec3 uCol; varying vec2 vUv;
+      void main(){ vec2 p=vUv*vec2(3.2,2.2);
+        float n=fbm(p+vec2(uTime*.04,-uTime*.03)), m=fbm(p*1.9+vec2(-uTime*.05,uTime*.02)+4.);
+        float c=.35+.65*n*(.6+.8*m);
+        float a=clamp(uAmt*(.45+.75*c),0.,1.)*clamp(uAmt*1.4,0.,1.);
+        gl_FragColor=vec4(uCol*(.75+.5*c),a); }`,
+  })
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), veilMat)
+  veil.frustumCulled = false
+  veil.renderOrder = 100
+  veil.name = 'haze'
+  veil.visible = false
+  top.add(veil)
+
+  // ---- the zoom intro's own world (built last, so everything above keeps its random draws) ----
+  const introWorld = createIntroWorld(look, { small })
+  top.add(introWorld.root)
+  introWorld.root.visible = false
+
   // ---- per frame ----
   const M4 = new THREE.Matrix4(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), Q0 = new THREE.Quaternion()
-  let tm = 0, yaw = Math.PI, walk = 0, first = true
+  let tm = 0, yaw = Math.PI, walk = 0, first = true, glowed = false
   const view = { w: 1, h: 1 }
+  let fogBase = P.fogDensity
   const tanH = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
   const setAt = (mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, r: number) => mesh.setMatrixAt(i, M4.compose(V3.set(x, y, z), Q0, S3.set(r, r, r)))
+  const fxOut = { bloom: [...P.post.bloom] as [number, number, number], grade: [...P.post.grade] as [number, number, number] }
   let objects = 0
   root.traverse((o) => {
     const r = o as THREE.Mesh
@@ -405,7 +479,8 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
     camera.aspect = aspect
     camera.fov = FOV
     orbit.distance = framingDistance(aspect, FOV)
-    fog.density = (P.fogDensity * 32) / orbit.distance
+    fogBase = (P.fogDensity * 32) / orbit.distance
+    fog.density = fogBase
     camera.updateProjectionMatrix()
     U.uScale.value = (h * dpr) / (2 * tanH)
   }
@@ -432,6 +507,7 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
     out[2] = v[1] * sx + z1 * cx
   }
   const T3: Vec3 = [0, 0, 0]
+  const mixC = (a: number[], b: number[], k: number) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
   const sign = { minus: P.electron, plus: P.proton } as Record<string, number[]>
 
   function update(dt: number) {
@@ -439,13 +515,26 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
     U.uTime.value = tm
     const t = tm
     const tp = forge.tardi
+    const { intro, finale } = drive
+
+    // which of the drawn worlds this frame is: the zoom (and the landing in the cloud) in the intro's own world, then the fall through the atom, then play
+    const phase = intro.phase
+    const landing = phase === 'fall' && intro.u < LAND
+    const inZoom = phase === 'zoom' || landing
+    const u2 = phase === 'fall' && !landing ? (intro.u - LAND) / (1 - LAND) : 0
+    const falling = phase === 'fall' && !landing
+    const glow = finale.glow, gOpen = finale.open
+    if (glow > 0 && !glowed) burst(fxRing, [0, 0, 0], NEON.light, 3, 46, 1.8, 1)
+    glowed = glow > 0
+    root.visible = !inZoom
+    introWorld.root.visible = inZoom
 
     syncNucleus()
     syncElectrons()
 
     // orbitals: dim when empty, fuller with each electron, a flare when one arrives
     for (const id of ORBITAL_IDS) {
-      const goal = GAIN.count[Math.min(2, forge.electrons[id])] * GAIN.boost[id] + pulse[id] * 1.1
+      const goal = GAIN.count[Math.min(2, forge.electrons[id])] * GAIN.boost[id] * (1 + 0.3 * glow) + pulse[id] * 1.1
       pulse[id] = Math.max(0, pulse[id] - dt * 1.4)
       gain[id] = first ? goal : gain[id] + (goal - gain[id]) * Math.min(1, dt * 6)
       // the dust and grains get the s boost; the big soft haze sprites would only wash out, so they follow the fill alone
@@ -470,7 +559,7 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
       const N = slots.length, hs = 0.5 + 0.5 * Math.sqrt(Math.min(1, N / 12)), ha = haloG.attributes
       HALO.forEach(([c, size, al, x], i) => {
         const share = i === 2 ? Math.min(1, (2 * forge.protons) / Math.max(1, N)) : i === 3 ? Math.min(1, (2 * forge.neutrons) / Math.max(1, N)) : 1
-        put(haloG, i, x * hs, 0, 0, c, size * hs, al * share)
+        put(haloG, i, x * hs, 0, 0, glow > 0 ? mixC(c, NEON.light, glow) : c, size * hs * (1 + 0.3 * glow), al * share * (1 + 0.35 * glow))
       })
       ha.position.needsUpdate = ha.aCol.needsUpdate = ha.aSize.needsUpdate = ha.aA.needsUpdate = true
     }
@@ -548,27 +637,48 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
       flush(pullF, qi, 64)
     }
 
-    // Tardi: where the forge puts it, facing the way it moves (or toward the nucleus at rest)
-    {
+    // Tardi: where the forge puts it, facing the way it moves (or toward the nucleus at rest). In the zoom he floats at the
+    // origin of the intro's world; in the fall he drifts down to where play begins; at the exit he goes in and shrinks.
+    let px = tp.pos[0], py = tp.pos[1], pz = tp.pos[2], tScale = TARDI_SCALE
+    if (falling) py += FALL_HEIGHT * Math.pow(1 - u2, 2.2)
+    if (finale.exit && (finale.state === 'through' || finale.state === 'done')) {
+      const e = ease(finale.through), ex = finale.exit
+      px += (ex[0] - px) * e
+      py += (ex[1] - py) * e
+      pz += (ex[2] - pz) * e
+      tScale *= 1 - 0.9 * e
+    }
+    if (inZoom) {
+      // floating in the water of the drop, in 3/4 view
+      yaw = -0.75 + 0.18 * Math.sin(t * 0.45)
+      walk += dt * 0.4
+      pivot.position.set(0, Math.sin(t * 0.7) * 0.14, 0)
+      pivot.rotation.set(0.08 * Math.sin(t * 0.5), yaw, 0.07 * Math.sin(t * 0.6))
+      pivot.scale.setScalar(ZOOM_TARDI)
+      tardi.update({ x: 0, y: 0, vx: 0, vy: 0, hh: 0.4, face: 1, curl: false, inLiquid: true, walk, flash: 0 }, dt, t)
+    } else {
       const vx = tp.vel[0] + tp.kick[0] * 0.3, vy = tp.vel[1] + tp.kick[1] * 0.3, vz = tp.vel[2] + tp.kick[2] * 0.3
       const speed = Math.hypot(vx, vy, vz), flat = Math.hypot(vx, vz), curled = tp.setting === 'tun'
-      const goal = flat > 0.5 ? Math.atan2(-vz, vx) : Math.atan2(tp.pos[2], -tp.pos[0])
+      const goal = flat > 0.5 ? Math.atan2(-vz, vx) : Math.atan2(pz, -px)
       let d = goal - yaw
       d -= Math.PI * 2 * Math.round(d / (Math.PI * 2))
-      yaw += d * Math.min(1, dt * 6)
+      yaw += d * Math.min(1, dt * (falling ? 1.5 : 6))
       walk += dt * (0.367 + speed * 0.1)
-      pivot.position.set(tp.pos[0], tp.pos[1] + Math.sin(t * 0.7) * (curled ? 0.04 : 0.16), tp.pos[2])
+      pivot.position.set(px, py + Math.sin(t * 0.7) * (curled ? 0.04 : 0.16), pz)
       pivot.rotation.set(0.1 * Math.sin(t * 0.5), yaw, -THREE.MathUtils.clamp(vy * 0.04, -0.3, 0.3) + 0.07 * Math.sin(t * 0.6))
-      tardi.update({ x: 0, y: 0, vx: curled ? 0 : speed, vy: 0, hh: 0.4, face: 1, curl: curled, inLiquid: false, walk, flash: tp.flash }, dt, t)
-      // the charge halo: gold for –, blue for +, a faint warm glow otherwise
-      const on = setting2(tp.setting), pul = 1 + 0.12 * Math.sin(t * 5)
-      put(auraG, 0, tp.pos[0], tp.pos[1], tp.pos[2], on ?? P.electron, (on ? 7 : 4) * pul, on ? 0.34 : 0.07)
-      put(auraG, 1, tp.pos[0], tp.pos[1], tp.pos[2], on ?? P.electron, (on ? 3.2 : 2) * pul, on ? 0.5 : 0.1)
+      pivot.scale.setScalar(tScale)
+      tardi.update({ x: 0, y: 0, vx: curled ? 0 : speed, vy: 0, hh: 0.4, face: 1, curl: curled, inLiquid: falling, walk, flash: tp.flash }, dt, t)
+    }
+    {
+      // the charge halo: gold for –, blue for +, a faint warm glow otherwise (none in the intro)
+      const on = setting2(tp.setting), pul = 1 + 0.12 * Math.sin(t * 5), shown = phase === 'done' ? 1 - ease(finale.through) : 0
+      put(auraG, 0, px, py, pz, on ?? P.electron, (on ? 7 : 4) * pul, (on ? 0.34 : 0.07) * shown)
+      put(auraG, 1, px, py, pz, on ?? P.electron, (on ? 3.2 : 2) * pul, (on ? 0.5 : 0.1) * shown)
       const aa = auraG.attributes
       aa.position.needsUpdate = aa.aCol.needsUpdate = aa.aSize.needsUpdate = aa.aA.needsUpdate = true
       // where Tardi is headed, when it is going to a place
       const f = tp.fly
-      if (f && f.target.type !== 'particle') put(markG, 0, f.pos[0], f.pos[1], f.pos[2], FREE.marker, 1.5 + 0.3 * Math.sin(t * 7), 0.8)
+      if (f && f.target.type !== 'particle' && phase === 'done') put(markG, 0, f.pos[0], f.pos[1], f.pos[2], FREE.marker, 1.5 + 0.3 * Math.sin(t * 7), 0.8)
       else put(markG, 0, 0, 0, 0, FREE.marker, 1, 0)
       const ma = markG.attributes
       ma.position.needsUpdate = ma.aCol.needsUpdate = ma.aSize.needsUpdate = ma.aA.needsUpdate = true
@@ -581,15 +691,90 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
     far.rotation.y = t * 0.006
     far.rotation.x = Math.sin(t * 0.03) * 0.03
 
-    orbit.place(camera)
+    // ---- the neon glow: the whole atom turns the red-orange of a neon sign, light floods the haze, the bloom lifts ----
+    neonMat.uniforms.uGain.value = glow
+    skyMat.uniforms.uGlow.value.setRGB(...(mixC([skyGlow0.r, skyGlow0.g, skyGlow0.b], NEON.light.map((x) => x * 0.45), glow) as Vec3))
+    beamsMat.uniforms.uCol.value.setRGB(...(mixC([beams0.r, beams0.g, beams0.b], NEON.light.map((x) => x * 0.1), glow) as Vec3))
+    for (let i = 0; i < 3; i++) {
+      fxOut.bloom[i] = P.post.bloom[i] + (NEON.post.bloom[i] - P.post.bloom[i]) * glow
+      fxOut.grade[i] = P.post.grade[i] + (NEON.post.grade[i] - P.post.grade[i]) * glow
+    }
+
+    // ---- the camera, the fog, the haze over the screen ----
+    let veilAmt = 0
+    if (inZoom) {
+      const fr = introWorld.update(intro.pv, phase === 'fall' ? intro.u : 0, dt, camera, camera.aspect)
+      fog.color.copy(fr.fogCol)
+      fog.density = fr.fogDensity
+      U.uWash.value = fr.wash
+      U.uWashCol.value.copy(fr.washCol)
+      veilAmt = fr.veil
+      veilMat.uniforms.uCol.value.copy(fr.veilCol)
+      if (phase === 'fall') intro.fallView = STOPS[2].view * (1 - 0.8 * sstep(0, LAND, intro.u))
+    } else {
+      const s = falling ? ease(u2) : 1, k = 1 - s
+      // the fall: the camera starts higher and farther back, then settles into play's own view
+      const d0 = orbit.distance, e0 = orbit.elevation, y0 = orbit.target[1]
+      if (falling) {
+        orbit.distance = d0 * (1 + 0.55 * k)
+        orbit.elevation = e0 + 0.55 * k
+        orbit.target[1] = y0 + 7 * k
+      }
+      orbit.place(camera)
+      if (falling) {
+        intro.fallView = 2 * tanH * Math.min(1, camera.aspect) * orbit.distance * M_PER_UNIT
+        orbit.distance = d0
+        orbit.elevation = e0
+        orbit.target[1] = y0
+      }
+      const fc = mixC(P.fog, NEON.fog, glow)
+      if (falling) mixC(FALL_FOG, P.fog, s).forEach((v, i) => (fc[i] = v))
+      fog.color.setRGB(fc[0], fc[1], fc[2])
+      fog.density = fogBase * (1 + 2.4 * k * k * k) * (1 + 0.8 * glow)
+      U.uWash.value = glow * 0.8
+      U.uWashCol.value.setRGB(NEON.light[0] * 0.7, NEON.light[1] * 0.7, NEON.light[2] * 0.7)
+      if (falling) {
+        veilAmt = 0.97 * (1 - sstep(0, 0.3, u2))
+        veilMat.uniforms.uCol.value.setRGB(0.7, 0.42, 0.14)
+      }
+    }
+    veilMat.uniforms.uAmt.value = veilAmt
+    veil.visible = veilAmt > 0.003
     camera.updateMatrixWorld()
     tardi.setView(camera)
     nucMat.uniforms.uL.value.copy(nucLight).transformDirection(camera.matrixWorldInverse)
+
+    // ---- the gate: a ring of light, a swirl falling into it, a hot core. It faces the camera. ----
+    {
+      const ex = finale.exit, o = gOpen, ft = ease(finale.through)
+      const ce = camera.matrixWorld.elements
+      const rx = ce[0], ry = ce[1], rz = ce[2], ux = ce[4], uy = ce[5], uz = ce[6]
+      const on = !!ex && o > 0.001 && !inZoom
+      const ox = ex ? ex[0] : 0, oy = ex ? ex[1] : 0, oz = ex ? ex[2] : 0
+      const R = GATE_R * (0.25 + 0.75 * o) * (1 + 0.04 * Math.sin(t * 3))
+      for (let i = 0; i < GATE_N; i++) {
+        const a = (i / GATE_N) * Math.PI * 2 + t * 0.3, c = Math.cos(a) * R, s = Math.sin(a) * R, fl = 0.7 + 0.3 * Math.sin(t * 5 + i * 1.7)
+        put(gateRing, i, ox + rx * c + ux * s, oy + ry * c + uy * s, oz + rz * c + uz * s, NEON.hot, 0.34 * (0.7 + 0.5 * fl), on ? 0.95 * o : 0)
+      }
+      for (let i = 0; i < SWIRL_N; i++) {
+        // a spiral that turns inward, dots drifting in as they fade
+        const k = (i / SWIRL_N + t * 0.22) % 1, a = k * 7 + t * 1.2 + i, rr = R * (0.95 - 0.85 * k), c = Math.cos(a) * rr, s = Math.sin(a) * rr
+        put(gateSwirl, i, ox + rx * c + ux * s, oy + ry * c + uy * s, oz + rz * c + uz * s, NEON.light, 0.55 * (1 - 0.5 * k), on ? 0.6 * o * Math.sin(k * Math.PI) : 0)
+      }
+      const boom = 1 + 3.5 * ft
+      put(gateCore, 0, ox, oy, oz, NEON.light, 13 * o * boom, on ? 0.5 * o : 0)
+      put(gateCore, 1, ox, oy, oz, NEON.hot, 4.4 * o * boom, on ? 0.8 * o : 0)
+      put(gateCore, 2, ox, oy, oz, NEON.hot, 1.5 * o * boom, on ? 1 : 0)
+      for (const gg of [gateRing, gateSwirl, gateCore]) {
+        const at = gg.attributes
+        at.position.needsUpdate = at.aCol.needsUpdate = at.aSize.needsUpdate = at.aA.needsUpdate = true
+      }
+    }
   }
   const setting2 = (s: string) => (s === 'minus' ? P.electron : s === 'plus' ? P.proton : null)
 
   return {
-    root,
+    root: top,
     fog,
     get time() {
       return tm
@@ -599,6 +784,11 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
     update,
     orbitals,
     objects,
+    fx: fxOut,
+    get exit() {
+      const fin = drive.finale
+      return fin.exit && fin.open > 0.3 ? fin.exit : null
+    },
     dispose: offEvents,
   }
 }

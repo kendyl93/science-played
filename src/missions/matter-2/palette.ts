@@ -62,3 +62,53 @@ export const FREE = {
 }
 
 export const color = (c: RGB) => new THREE.Color().setRGB(c[0], c[1], c[2])
+
+/** The neon glow of the finale: the red-orange of a neon sign (its strongest lines sit around 640 nm). HDR, so it blooms. */
+export const NEON = {
+  light: [2.5, 0.55, 0.1] as RGB,
+  /** the dark red-orange the fog and the sky turn */
+  fog: [0.07, 0.014, 0.004] as RGB,
+  /** the hot centre of the exit */
+  hot: [3, 2.2, 1.4] as RGB,
+  /** the post chain at full glow: stronger bloom, a redder grade */
+  post: { bloom: [1.15, 0.85, 0.55] as [number, number, number], grade: [1.22, 0.9, 0.78] as RGB },
+}
+
+/**
+ * The zoom intro's three settings. Each is a sky gradient (bottom, middle, top, a glow in the top left corner) and the
+ * fog colour: the moss and the drop in amber light, the water inside it, and the hydrogen atom, which is the amber of the atom itself.
+ */
+export const INTRO = {
+  drop: {
+    bottom: [0.004, 0.011, 0.003] as RGB,
+    mid: [0.012, 0.034, 0.01] as RGB,
+    top: [0.05, 0.07, 0.016] as RGB,
+    glow: [0.95, 0.6, 0.16] as RGB,
+    fog: [0.01, 0.026, 0.007] as RGB,
+    fogDensity: 0.017,
+  },
+  water: {
+    bottom: [0.002, 0.01, 0.018] as RGB,
+    mid: [0.004, 0.034, 0.058] as RGB,
+    top: [0.02, 0.085, 0.125] as RGB,
+    glow: [0.2, 0.55, 0.62] as RGB,
+    fog: [0.004, 0.026, 0.042] as RGB,
+    fogDensity: 0.02,
+  },
+  atom: {
+    bottom: PALETTE.sky.bottom,
+    mid: PALETTE.sky.mid,
+    top: PALETTE.sky.top,
+    glow: PALETTE.sky.glow,
+    fog: PALETTE.fog,
+    fogDensity: 0.012,
+  },
+  /** what the point sprites (motes, bokeh) turn while Tardi is in the water */
+  waterWash: [0.35, 1.1, 1.45] as RGB,
+  /** oxygen red, hydrogen white, as every chemistry book draws them */
+  oxygen: [1.45, 0.22, 0.16] as RGB,
+  hydrogen: [1.15, 1.15, 1.3] as RGB,
+  /** the cloud of electrons around a molecule */
+  molHalo: [0.35, 0.85, 1.4] as RGB,
+  moss: [[0.1, 0.4, 0.05], [0.26, 0.56, 0.08], [0.42, 0.5, 0.07], [0.06, 0.3, 0.07]] as RGB[],
+}

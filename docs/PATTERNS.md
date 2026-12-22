@@ -20,8 +20,8 @@ The same loop runs for every chapter. Nothing reloads the page: it is one React 
    - `sim/`: the rules and state as plain TypeScript, driven from `useFrame`, never from React state. This is what unit tests and scripted checks drive. Matter 2's has the rules (`forge.ts`), tap picking against a projector function (`pick.ts`) and a scripted player (`bot.ts`); give a 3D mission a `Projector` (world point → screen pixels) instead of ray casts, so picking tests need no camera.
    - `scene.ts` and `Stage.tsx`: the scene, built from `src/look/` with the mission's own theme. The scene drives the camera. A mission whose camera orbits (Matter 2) keeps it in a plain-TypeScript `orbit.ts` that the stage feeds pointer drags to.
    - `ui/`: React overlays only (HUD, state-change card, labels). The win card is shared: see below.
-   - `game.ts`: ties them together; exposes `result` (stars, hits, seconds) and `reward`, and calls `save.recordFinish(id, stars)` on the win.
-   - `?debug` on the URL exposes the game as `window.__<short id>` (`window.__m1`, `window.__m2`). Matter 2's also carries `stats` (pixel ratio, draw calls, shader errors), `forge` (the rules: `setSetting`, `flyTo…`, `release`, `step`, the atom's counts) and `bot` (a scripted player: `bot.forgeNeon()` plays a whole run through the same controls, `bot.forgeNeon(f => f.protons >= 6)` stops early). A mission whose rules are an object with a step function and a scripted player can be driven to any state this way for screenshots.
+   - `game.ts`: ties them together; exposes `result` (stars, hits, seconds) and `reward`, and calls `save.recordFinish(id, stars)` on the win. Give it the save as an option so a test can pass `createSave(null)`.
+   - `?debug` on the URL exposes the game as `window.__<short id>` (`window.__m1`, `window.__m2`). Matter 2's also carries `stats` (pixel ratio, draw calls, shader errors), `forge` (the rules: `setSetting`, `flyTo…`, `release`, `step`, the atom's counts), `bot` (a scripted player: `bot.forgeNeon()` plays a whole run through the same controls, `bot.forgeNeon(f => f.protons >= 6)` stops early), `drive` (the intro and the finale), `cards` and `momentLog`, and `playThrough()` (the whole run in real time, from the first frame to the win card; it takes a callback that is called at each stage, for screenshots). A mission whose rules are an object with a step function and a scripted player can be driven to any state this way for screenshots.
 4. **Rules every mission keeps:**
    - Stars by hits: ★★★ for 0–2 hits, ★★ for up to 10, ★ for finishing. Knockback, never game over.
    - State-change moments: the game slows and shows a card with the real number, a before → after model and one sentence on why. A repeat shows only a chip.
@@ -29,9 +29,18 @@ The same loop runs for every chapter. Nothing reloads the page: it is one React 
    - Keyboard on desktop and touch pads at phone width.
 5. **Wire it** in two places (below): one line in the registry, and the shared win card.
 
+### Intro, cards and finale (Matter 2)
+
+A mission with an opening and an ending keeps them as plain-TypeScript classes in `sim/` that the scene reads and never changes: `Intro` (`sim/intro.ts`: mode `full`, `short` or `none` from `introMode`, the zoom position `pv`, the fall `u`), `Finale` (`sim/finale.ts`: `glow`, `open`, `through`, the exit's place) and `Cards` (`sim/cards.ts`). The game owns them in a `Drive` object and replaces `drive.intro` on a restart, so the scene reads `drive.intro` each frame instead of keeping a reference. Rules worth copying:
+- **One card slot** for every kind of card (`Cards`): a new card waits, the latest only, while the one up is younger than 2.5 s. Time is the caller's, in real seconds, so a test drives it without a clock.
+- **A one-time thing is remembered in the save** (`save.hasSeen(key)`, `save.markSeen(key)`; `SaveData.seen`), never in a second `localStorage` key, so the reset control clears it with everything else.
+- **The intro draws its own world** (`introScene.ts`), built last so the play scene's random draws stay where they were; layers scale about the origin where Tardi stays, and a full-screen haze quad hides each cut. The play scene is hidden (`root.visible`) while the intro's is drawn.
+- **A mission can recolour all point sprites** with `look.u.uWash` (0 to 1) and `look.u.uWashCol`; a material that must keep its own colours gets a private `uWash` uniform (the exit gate). It can lift the bloom and the grade at run time with `Post.setBloom` and `Post.setGrade`, read from `world.fx` by the stage each frame.
+- **Sound** is Matter 1's `Sound` (`init` on the first gesture, `sfx.*`, `toggleMute`); `drone(level)` is a steady hum.
+
 ### The mission registry
 
-`src/missions/index.ts` maps a mission id (`matter-2`) to the code that loads its screen. `MissionScreen` looks the mission up from the route and renders it inside `Suspense`; each mission is its own chunk, fetched the first time it opens. The planet view preloads the built missions, so Play does not wait on the network. A mission that is in `chapters.ts` but not `built` can still be in the registry: the route works when typed in, which is how Matter 2 was built in the open. `src/missions/index.test.ts` checks that every built mission has an entry and every entry is a real mission.
+`src/missions/index.ts` maps a mission id (`matter-2`) to the code that loads its screen. `MissionScreen` looks the mission up from the route and renders it inside `Suspense`; each mission is its own chunk, fetched the first time it opens. The planet view preloads the built missions, so Play does not wait on the network. A mission that is in `chapters.ts` but not `built` can still be in the registry: the route works when typed in, which is how Matter 2 was built in the open (it is `built: true` now). `src/missions/index.test.ts` checks that every built mission has an entry and every entry is a real mission.
 
 ### The win card
 
@@ -39,7 +48,7 @@ The same loop runs for every chapter. Nothing reloads the page: it is one React 
 
 ### Still to share
 
-`toasts.ts` moved to `src/lib/toasts.ts` (Matter 1 and Matter 2 both use it). `audio.ts`, `bubble.ts`, `labels.ts` and `ui/MomentCard.tsx` in `matter-1` are still Matter 1's: Matter 2 has no sound yet and wrote its own first-time card and chip (`ui/Hud.tsx`, `texts.ts`) and its own orbital labels. Move one to shared code when a second mission really reuses it (Matter 2's session 3 moment cards are the likely next user of the card).
+`toasts.ts` moved to `src/lib/toasts.ts` (Matter 1 and Matter 2 both use it). Matter 2 imports Matter 1's `audio.ts` (`Sound`) as it is, and wrote its own card (`ui/Cards.tsx`: one slot for bounce, moment and neon cards, with SVG nuclei, not Matter 1's canvas models), chip and orbital labels. `MomentCard.tsx`, `bubble.ts` and `labels.ts` in `matter-1` stay Matter 1's: the two cards differ in what they draw, so only the slot's rules would be shared, and nothing else reuses them. Move `audio.ts` to `src/lib/` when a third mission needs it.
 
 ## Adding a chapter
 

@@ -9,6 +9,9 @@
 - **Stars:** a mission's score: ★★★ for 0–2 hits, ★★ for up to 10, ★ for finishing.
 - **Unlock:** finishing a mission with any stars opens the next mission in its chapter.
 - **State-change moment:** the slow-down card shown when matter changes state (real temperature, a before → after model, one sentence on why).
+- **Intro:** Matter 2's opening: the zoom from a water drop to a hydrogen atom and the fall through its cloud. Full on the first run, a 3 s version after that, none after Restart.
+- **Element moment:** Matter 2's version of a state-change moment: the card (or, at beryllium and oxygen, a chip) shown when the proton count changes the element.
+- **Exit:** the gate the neon glow opens in Matter 2; reaching it ends the mission.
 - **Slip:** in Matter 2, any mistake that counts against the stars: a bounce or a hit.
 - **Bounce:** a mistake where a particle is rejected and flies off; it costs time, never hurts the hero.
 - **Alpha particle:** 2 protons and 2 neutrons stuck together; in Matter 2, catching one adds two elements at once.

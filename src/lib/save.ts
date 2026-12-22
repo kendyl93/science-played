@@ -16,6 +16,8 @@ export interface SaveData {
   stars: Record<string, 1 | 2 | 3>
   /** the mission last played, by chapter id; absent until a mission in the chapter is played */
   last?: Record<string, string>
+  /** one-time things the player has seen, by key (`matter-2:intro`); cleared with the rest on a reset */
+  seen?: Record<string, true>
 }
 
 /** The slice of `Storage` the save needs. localStorage fits; so does a plain object in a test. */
@@ -53,6 +55,12 @@ export function loadSave(storage: SaveStorage | null): SaveData {
       }
       if (Object.keys(last).length) data.last = last
     }
+    const rawSeen = (parsed as { seen?: unknown }).seen
+    if (typeof rawSeen === 'object' && rawSeen !== null && !Array.isArray(rawSeen)) {
+      const seen: Record<string, true> = {}
+      for (const [key, v] of Object.entries(rawSeen)) if (v === true && key.length <= 64) seen[key] = true
+      if (Object.keys(seen).length) data.seen = seen
+    }
     return data
   } catch {
     return empty
@@ -72,7 +80,11 @@ export interface Save {
   lastPlayed(chapterId: string): string | undefined
   /** remember that a mission was played; the hero of its chapter stands there on the planet view */
   setLastPlayed(id: string): void
-  /** forget everything */
+  /** has this one-time thing been seen (the Matter 2 intro, say) */
+  hasSeen(key: string): boolean
+  /** remember that it has been seen */
+  markSeen(key: string): void
+  /** forget everything, the seen flags included */
   resetProgress(): void
 }
 
@@ -115,6 +127,13 @@ export function createSave(storage: SaveStorage | null): Save {
       const found = findMission(id)
       if (!found || store.get().last?.[found.chapter.id] === id) return
       persist({ ...store.get(), last: { ...store.get().last, [found.chapter.id]: id } })
+    },
+    hasSeen(key) {
+      return store.get().seen?.[key] === true
+    },
+    markSeen(key) {
+      if (key.length > 64 || store.get().seen?.[key]) return
+      persist({ ...store.get(), seen: { ...store.get().seen, [key]: true } })
     },
     resetProgress() {
       store.set({ v: 1, stars: {} })

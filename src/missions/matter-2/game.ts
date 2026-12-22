@@ -1,13 +1,21 @@
+import { save as realSave, type Save } from '../../lib/save'
 import { createStore, type Store } from '../../lib/store'
 import { Toasts } from '../../lib/toasts'
+import { rewardFor, type Reward } from '../../planet/reward'
+import { Sound } from '../matter-1/audio'
 import { Orbit } from './orbit'
+import { playThrough, type Pause, type Report } from './script'
+import type { Drive } from './scene'
 import type { OrbitalId } from './sim/atom'
 import { Bot } from './sim/bot'
+import { Cards } from './sim/cards'
 import { starsFor } from './sim/elements'
+import { Finale } from './sim/finale'
 import { Forge, type BounceKind, type ForgeEvent, type HitKind, type Kind, type Setting } from './sim/forge'
+import { Intro, introMode, type IntroMode, type IntroPhase } from './sim/intro'
+import { momentFor, momentKind, nucleusBefore, type MomentView } from './sim/moments'
 import { flyTo, pickAt, type Projector } from './sim/pick'
-import { BOUNCES, HINTS, HITS, LOCKED, WELCOME, withKeys } from './texts'
-import type { Reward } from '../../planet/reward'
+import { BOUNCES, EXIT_OPEN, HINTS, HITS, LOCKED, WELCOME, withKeys } from './texts'
 
 /** What the stage measures about itself, for scripted checks (`window.__m2.stats` with `?debug`). */
 export interface Stats {
@@ -42,11 +50,26 @@ export interface HudSnap {
   won: boolean
 }
 
-export interface CardView {
-  kind: BounceKind
-  title: string
-  why: string
+/** the key the save keeps for "the zoom intro has been seen" */
+export const INTRO_SEEN = 'matter-2:intro'
+
+/** What the intro overlay shows; changes a few times a second at most (the scale bar is drawn per frame, not here). */
+export interface IntroSnap {
+  mode: IntroMode
+  phase: IntroPhase
+  /** the stop whose card is up, or null */
+  stop: number | null
+  /** the first run shows a Skip button */
+  skippable: boolean
 }
+
+/** what the game needs besides the screen: the save it reads and writes (the real one by default) and whether this is a restart */
+export interface GameOptions {
+  small: boolean
+  reduced: boolean
+  save?: Pick<Save, 'hasSeen' | 'markSeen' | 'bestStars' | 'recordFinish'>
+}
+
 export interface ChipView {
   text: string
   on: boolean
@@ -79,11 +102,18 @@ export class Matter2Game {
   readonly reduced: boolean
   readonly toasts: Toasts
   readonly hud: Store<HudSnap>
-  readonly card: Store<CardView | null> = createStore<CardView | null>(null)
+  /** the one card slot: bounce cards, element moments and the neon card */
+  readonly cards = new Cards()
   readonly chip: Store<ChipView> = createStore<ChipView>({ text: '', on: false })
   readonly result: Store<WinResult | null> = createStore<WinResult | null>(null)
-  /** what a win adds to the best, for the planet view to replay; session 3 saves it */
+  /** what the finish adds to the best, for the planet view to replay when the player goes back to the map */
   reward: Reward | null = null
+  /** the zoom intro and the neon finale; the scene draws them, this steps them */
+  readonly drive: Drive
+  readonly introView: Store<IntroSnap>
+  /** every element-change moment shown, in order, for scripted checks */
+  readonly momentLog: MomentView[] = []
+  readonly sound = new Sound()
   readonly stats: Stats = { dpr: 1, small: false, objects: 0, calls: 0, shaderErrors: 0 }
   readonly touch = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches
 
@@ -102,43 +132,77 @@ export class Matter2Game {
   private hudKey = ''
   private lockSeq = 0
   private chipTimer: ReturnType<typeof setTimeout> | undefined
-  private winTimer: ReturnType<typeof setTimeout> | undefined
-  private cardTimer: ReturnType<typeof setTimeout> | undefined
   private readonly seen = new Set<string>()
+  private readonly saved: NonNullable<GameOptions['save']>
+  /** the intro has ended and the welcome has been said */
+  private introHandled = false
+  private introKey = ''
+  /** what was last put into the nucleus ('p' or 'a'): an element change is undone by it to find the nucleus before */
+  private lastPlaced: 'p' | 'a' = 'p'
 
-  constructor({ small, reduced }: { small: boolean; reduced: boolean }) {
+  constructor({ small, reduced, save }: GameOptions) {
     this.small = small
     this.reduced = reduced
+    this.saved = save ?? realSave
+    // the first run plays the full intro; after that a 3 s version; reduced motion always gets the short one
+    this.drive = { intro: new Intro(introMode({ seen: this.saved.hasSeen(INTRO_SEEN), reduced })), finale: new Finale() }
     this.stats.small = small
     // a 3/4 view that turns by itself, slowly (one turn in about three minutes); not at all with reduced motion
     this.orbit = new Orbit({ azimuth: 0.62, elevation: 0.4, target: [0.6, 0.2, 0], autoSpeed: reduced ? 0 : 0.0335 })
     this.toasts = new Toasts(() => this.rclock)
     this.forge.on((e) => this.onEvent(e))
     this.hud = createStore<HudSnap>(this.snapshot())
-    this.say(WELCOME, 11000)
+    this.introView = createStore<IntroSnap>(this.introSnap())
+    if (this.drive.intro.done) this.introDone()
+  }
+
+  get finale() {
+    return this.drive.finale
+  }
+
+  /** a scripted run from the first frame to the win card, in real time (`window.__m2.playThrough()` with `?debug`) */
+  playThrough(pause?: Pause): Promise<Report> {
+    return playThrough(this, pause)
   }
 
   /** Restart the mission: hydrogen, nothing carried, first-time cards again. */
   reset() {
-    clearTimeout(this.winTimer)
-    clearTimeout(this.cardTimer)
     clearTimeout(this.chipTimer)
     this.seen.clear()
     this.ts = 1
     this.slowT = 0
-    this.card.set(null)
+    this.cards.reset()
     this.chip.set({ text: '', on: false })
     this.result.set(null)
     this.reward = null
+    this.momentLog.length = 0
+    this.lastPlaced = 'p'
+    this.drive.finale.reset()
+    this.toasts.hold(false)
+    // a restart goes straight to the atom: no zoom
+    this.drive.intro = new Intro('none')
     this.forge.reset()
     this.refreshHud(true)
-    this.say(WELCOME, 11000)
+    this.introDone()
+    this.syncIntro()
   }
 
   /** First half of a frame, before the scene draws: the camera and the rules. */
   update(rdt: number) {
     this.rclock += rdt
     this.orbit.update(rdt)
+    const intro = this.drive.intro
+    if (!intro.done) {
+      // the zoom and the fall: the forge waits
+      intro.update(rdt)
+      this.syncIntro()
+      return
+    }
+    if (!this.introHandled) {
+      this.introDone()
+      this.syncIntro()
+    }
+    this.cards.update(rdt)
     if (this.slowT > 0) {
       this.slowT -= rdt
       this.ts += (SLOW - this.ts) * Math.min(1, rdt * 12)
@@ -149,7 +213,64 @@ export class Matter2Game {
     const f: [number, number] = [-Math.sin(az), -Math.cos(az)], r: [number, number] = [Math.cos(az), -Math.sin(az)]
     this.forge.move = [f[0] * k.fwd + r[0] * k.right, k.up, f[1] * k.fwd + r[1] * k.right]
     this.forge.step(rdt * this.ts)
+    this.stepFinale(rdt)
     this.refreshHud(false)
+  }
+
+  /** The neon glow, the exit, and the end of the mission when Tardi goes through. */
+  private stepFinale(rdt: number) {
+    const fin = this.drive.finale
+    this.sound.drone(fin.glow)
+    const ev = fin.update(rdt, this.forge.tardi.pos)
+    if (ev === 'card') this.cards.show({ type: 'finale' })
+    else if (ev === 'open') {
+      this.say(EXIT_OPEN, 12000)
+      this.sound.sfx.door()
+    } else if (ev === 'done') this.finish()
+  }
+
+  /** Tardi went through the exit: save the stars, queue the reward for the planet view, show the win card. */
+  private finish() {
+    const f = this.forge
+    this.reward = rewardFor('matter-2', this.saved.bestStars('matter-2'), f.stars)
+    this.saved.recordFinish('matter-2', f.stars)
+    this.sound.sfx.win()
+    // the win card has the screen: no card or toast stays behind it
+    this.cards.clear()
+    this.toasts.hold(true)
+    this.result.set({ slips: f.slips, stars: f.stars, secs: Math.round(f.secs) })
+  }
+
+  /** the intro is over (ended, skipped, or there was none): remember it, and say the welcome */
+  private introDone() {
+    if (this.introHandled) return
+    this.introHandled = true
+    if (this.drive.intro.mode !== 'none') this.saved.markSeen(INTRO_SEEN)
+    this.say(WELCOME, 11000)
+  }
+
+  /** how clearly a world point stands out from the nucleus on screen: 0 on top of it, 1 well clear (a quarter of the short side) */
+  private apartOnScreen(p: [number, number, number]): number {
+    const a = this.project(p), c = this.project([0, 0, 0])
+    if (!a || !c) return 0
+    return Math.min(1, Math.hypot(a[0] - c[0], a[1] - c[1]) / (0.25 * Math.min(innerWidth, innerHeight)))
+  }
+
+  private introSnap(): IntroSnap {
+    const i = this.drive.intro
+    return { mode: i.mode, phase: i.phase, stop: i.cardStop, skippable: i.mode === 'full' && i.phase !== 'done' }
+  }
+
+  private syncIntro() {
+    const s = this.introSnap(), key = JSON.stringify(s)
+    if (key === this.introKey) return
+    this.introKey = key
+    this.introView.set(s)
+  }
+
+  /** the Skip button, or a tap on the short intro */
+  skipIntro() {
+    this.drive.intro.skip()
   }
 
   /** Second half of a frame, after the scene has drawn: the overlays that follow world points. */
@@ -167,7 +288,20 @@ export class Matter2Game {
 
   /** A tap or click at screen point (sx, sy): fly to whatever is there. */
   tap(sx: number, sy: number) {
-    flyTo(this.forge, pickAt(this.forge, this.project, sx, sy))
+    const intro = this.drive.intro
+    if (!intro.done) {
+      if (intro.mode === 'short') this.skipIntro()
+      return
+    }
+    // once neon is made there is nothing left to pick: a tap flies to the exit, when it is open
+    if (this.forge.won) this.flyToExit()
+    else flyTo(this.forge, pickAt(this.forge, this.project, sx, sy))
+  }
+
+  /** fly Tardi to the exit the neon glow opened; false while there is none */
+  flyToExit(): boolean {
+    const fin = this.drive.finale
+    return fin.state === 'open' && fin.exit ? this.forge.flyToExit(fin.exit) : false
   }
 
   setSetting(s: Exclude<Setting, 'off'> | 'off') {
@@ -183,8 +317,7 @@ export class Matter2Game {
     this.keys.fwd = this.keys.right = this.keys.up = 0
   }
   dismissCard() {
-    clearTimeout(this.cardTimer)
-    this.card.set(null)
+    this.cards.dismiss()
   }
 
   /** a toast, with its key hints kept or dropped to suit the device */
@@ -214,10 +347,19 @@ export class Matter2Game {
         this.say(HINTS[e.hint](e.kind), 6500)
         break
       }
-      case 'win':
+      case 'placed':
+        if (e.where === 'nucleus' && (e.kind === 'p' || e.kind === 'a')) this.lastPlaced = e.kind
         this.refreshHud(true)
-        clearTimeout(this.winTimer)
-        this.winTimer = setTimeout(() => this.result.set({ slips: this.forge.slips, stars: this.forge.stars, secs: Math.round(this.forge.secs) }), 900)
+        break
+      case 'element':
+        this.elementChanged(e.protons)
+        this.refreshHud(true)
+        break
+      case 'win':
+        // neon is made: the rules are over, the glow begins and opens an exit
+        this.refreshHud(true)
+        if (this.forge.tardi.setting !== 'off') this.forge.setSetting('off')
+        this.drive.finale.start(this.forge.tardi.pos, (gap) => this.apartOnScreen(gap))
         break
       default:
         this.refreshHud(true)
@@ -231,20 +373,40 @@ export class Matter2Game {
     if (first) {
       // the first time: slow down, and say why in one sentence
       this.slowT = 2
-      this.card.set({ kind, title: b.title, why: b.why })
-      clearTimeout(this.cardTimer)
-      this.cardTimer = setTimeout(() => this.card.set(null), 12000)
+      this.cards.show({ type: 'bounce', kind, title: b.title, why: b.why })
       return
     }
-    this.chip.set({ text: b.chip, on: true })
+    this.showChip(b.chip)
+  }
+
+  private showChip(text: string) {
+    this.chip.set({ text, on: true })
     clearTimeout(this.chipTimer)
-    this.chipTimer = setTimeout(() => this.chip.set({ ...this.chip.get(), on: false }), 2200)
+    this.chipTimer = setTimeout(() => this.chip.set({ ...this.chip.get(), on: false }), 2600)
+  }
+
+  /** An element change: a full card at helium, carbon and neon (the game slows), a small chip at beryllium and oxygen. */
+  private elementChanged(z: number) {
+    const kind = momentKind(z)
+    if (!kind) return
+    const after = { protons: this.forge.protons, neutrons: this.forge.neutrons }
+    const m = momentFor(nucleusBefore(after, this.lastPlaced), after)
+    this.momentLog.push(m)
+    if (kind === 'card') {
+      this.slowT = 2
+      this.cards.show({ type: 'moment', moment: m })
+      this.sound.sfx.moment()
+    } else {
+      this.showChip(m.chip)
+      this.sound.sfx.chip()
+    }
   }
 
   private hit(kind: HitKind) {
     const first = !this.seen.has('hit:' + kind)
     this.seen.add('hit:' + kind)
     this.refreshHud(true)
+    this.sound.sfx.hit()
     this.say(first ? HITS[kind].first : HITS[kind].again, first ? 8000 : 4000)
   }
 
@@ -281,9 +443,8 @@ export class Matter2Game {
   }
 
   dispose() {
-    clearTimeout(this.winTimer)
-    clearTimeout(this.cardTimer)
     clearTimeout(this.chipTimer)
+    this.sound.close()
     this.toasts.dispose()
     this.frameCbs.clear()
   }

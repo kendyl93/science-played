@@ -14,13 +14,27 @@ describe('stop views', () => {
     expect(v[0]).toMatchObject({ id: 'matter-1', number: 1, stars: 0, unlocked: true })
   })
 
-  it('after a finish: Matter 1 shows its stars and the unbuilt Matter 2 says coming soon', () => {
+  it('after a finish: Matter 1 shows its stars and Matter 2, now unlocked, is playable', () => {
     const s = fresh()
     s.recordFinish('matter-1', 2)
     const v = stopViews(matter, s)
-    expect(v.map((x) => x.kind)).toEqual(['stars', 'soon'])
+    expect(v.map((x) => x.kind)).toEqual(['stars', 'play'])
     expect(v[0].stars).toBe(2)
-    expect(v[1].unlocked).toBe(true)
+    expect(v[1]).toMatchObject({ id: 'matter-2', built: true, unlocked: true, stars: 0 })
+  })
+
+  it('an unlocked mission that is not built yet says coming soon', () => {
+    const s = fresh()
+    s.recordFinish('matter-1', 1)
+    const unbuilt = { ...matter, missions: matter.missions.map((m) => (m.id === 'matter-2' ? { ...m, built: false } : m)) }
+    expect(stopViews(unbuilt, s).map((x) => x.kind)).toEqual(['stars', 'soon'])
+  })
+
+  it('finishing Matter 2 shows both missions with their stars', () => {
+    const s = fresh()
+    s.recordFinish('matter-1', 3)
+    s.recordFinish('matter-2', 2)
+    expect(stopViews(matter, s).map((x) => [x.kind, x.stars])).toEqual([['stars', 3], ['stars', 2]])
   })
 
   it('a reward rewinds the view: old stars, and the next stop locked again on a first finish', () => {
@@ -96,7 +110,14 @@ describe('where the hero stands', () => {
   it('without a last played mission: at the first built one not finished yet', () => {
     const s = fresh()
     s.recordFinish('matter-1', 3)
-    // matter-2 is unlocked but not built, so the current built mission falls back to the first stop
-    expect(heroSpot(matter, s)).toBe('matter-1')
+    // matter-2 is unlocked, built and not finished: the hero waits there
+    expect(heroSpot(matter, s)).toBe('matter-2')
+  })
+
+  it('with the next mission not built, the hero stays at the first stop', () => {
+    const s = fresh()
+    s.recordFinish('matter-1', 3)
+    const unbuilt = { ...matter, missions: matter.missions.map((m) => (m.id === 'matter-2' ? { ...m, built: false } : m)) }
+    expect(heroSpot(unbuilt, s)).toBe('matter-1')
   })
 })

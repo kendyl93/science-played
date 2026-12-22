@@ -13,7 +13,7 @@ const ANCHORS: Record<OrbitalId | 'nucleus', Vec3> = {
   py: [0, 9.1, 0],
   pz: [0, 0, 9.1],
 }
-const IDS = Object.keys(ANCHORS) as (OrbitalId | 'nucleus')[]
+const IDS = [...(Object.keys(ANCHORS) as (OrbitalId | 'nucleus')[]), 'exit'] as const
 
 /** Orbital names with their electrons (●○), so the player can aim at them and see which are full. Written straight to the DOM each frame. */
 export function Labels({ game }: { game: Matter2Game }) {
@@ -24,7 +24,8 @@ export function Labels({ game }: { game: Matter2Game }) {
       for (const id of IDS) {
         const el = els.current[id]
         if (!el) continue
-        const q = game.project(ANCHORS[id])
+        const where = id === 'exit' ? game.finale.exit : ANCHORS[id]
+        const q = where && (id !== 'exit' || (game.finale.open > 0.5 && game.finale.state !== 'through' && game.finale.state !== 'done')) ? game.project(where) : null
         if (!q) el.style.display = 'none'
         else {
           // a label at the screen's edge stays whole, so a phone shows every orbital's name
@@ -44,6 +45,7 @@ export function Labels({ game }: { game: Matter2Game }) {
           {ORBITAL_LABEL[id]} <span>{dots(h.orbitals[id])}</span>
         </div>
       ))}
+      <div className="lbl exit" ref={(e) => void (els.current.exit = e)}>exit</div>
     </div>
   )
 }

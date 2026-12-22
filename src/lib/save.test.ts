@@ -86,6 +86,29 @@ describe('save', () => {
     expect(s.lastPlayed('earth')).toBeUndefined()
   })
 
+  it('remembers one-time things as seen (the Matter 2 intro), across a reload, until a reset', () => {
+    const store = memoryStorage()
+    const s = createSave(store)
+    expect(s.hasSeen('matter-2:intro')).toBe(false)
+    s.markSeen('matter-2:intro')
+    expect(s.hasSeen('matter-2:intro')).toBe(true)
+    s.recordFinish('matter-1', 2) // saving stars must not drop it
+    expect(createSave(store).hasSeen('matter-2:intro')).toBe(true)
+    expect(createSave(store).hasSeen('matter-2:other')).toBe(false)
+    s.resetProgress()
+    expect(s.hasSeen('matter-2:intro')).toBe(false)
+    expect(createSave(store).hasSeen('matter-2:intro')).toBe(false)
+  })
+
+  it('reads seen flags it can trust and drops the rest', () => {
+    const s = createSave(memoryStorage('{"v":1,"stars":{},"seen":{"matter-2:intro":true,"x":false,"y":1,"' + 'k'.repeat(80) + '":true}}'))
+    expect(s.hasSeen('matter-2:intro')).toBe(true)
+    expect(s.hasSeen('x')).toBe(false)
+    expect(s.hasSeen('y')).toBe(false)
+    expect(Object.keys(s.store.get().seen ?? {})).toEqual(['matter-2:intro'])
+    for (const bad of ['"seen"', '[true]', '5']) expect(createSave(memoryStorage(`{"v":1,"stars":{},"seen":${bad}}`)).hasSeen('matter-2:intro')).toBe(false)
+  })
+
   it('treats corrupt data as an empty save', () => {
     for (const bad of ['{not json', 'null', '42', '[]', '{"v":2,"stars":{"matter-1":3}}', '{"v":1}', '{"v":1,"stars":[1]}']) {
       const s = createSave(memoryStorage(bad))

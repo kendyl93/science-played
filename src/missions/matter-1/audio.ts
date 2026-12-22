@@ -55,6 +55,11 @@ export class Sound {
     }
   }
 
+  /** A steady low hum, `level` 0 to 1 (eased): the neon sign of Matter 2's finale. Matter 1 never calls it. */
+  drone(level: number) {
+    if (this.ac && this.humG) this.humG.gain.value += (level * 0.07 - this.humG.gain.value) * 0.04
+  }
+
   toggleMute() {
     this.init()
     this.muted = !this.muted
