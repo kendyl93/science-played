@@ -12,7 +12,7 @@ import { syncIons, syncPhases } from './sim/phases'
 import { starsFor, updateTardi } from './sim/player'
 import { settle } from './sim/settle'
 import { Sim } from './sim/state'
-import { Toasts } from './toasts'
+import { Toasts } from '../../lib/toasts'
 
 export type MoodKey = 'cold' | 'solid' | 'liquid' | 'gas' | 'plasma'
 

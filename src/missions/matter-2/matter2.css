@@ -1,21 +1,116 @@
 /* Matter 2, Into the atom: the amber cathedral. Scoped under .m2 so it never touches other screens. */
-.m2{color-scheme:dark;--card:rgba(24,12,4,.58);--ink:#fdeed8;--muted:rgba(240,214,176,.72);--line:rgba(255,190,110,.2);--focus:#ffd9a0;
+.m2{color-scheme:dark;--card:rgba(24,12,4,.66);--ink:#fdeed8;--muted:rgba(240,214,176,.72);--line:rgba(255,190,110,.22);--focus:#ffd9a0;
+ --pc:#5b8dff;--nc:#ff5a48;--ec:#ffd27a;
  position:fixed;inset:0;margin:0;overflow:hidden;background:#140a03;font:15px/1.45 "Sora",system-ui,-apple-system,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none}
 .m2 *{box-sizing:border-box;min-width:0}
 .m2 .loading{position:fixed;inset:0;display:grid;place-items:center;color:rgba(255,226,186,.8);font:500 17px "Sora",sans-serif;pointer-events:none}
-.m2 .hud{position:fixed;inset:0;pointer-events:none;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.m2 .hud{position:fixed;inset:0;pointer-events:none;display:grid;grid-template-rows:auto 1fr auto;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 .m2 .card{pointer-events:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-.m2 .mission{max-width:360px}
-.m2 .tag{font-size:12.5px;color:var(--muted);margin:0}
-.m2 h1{font:600 26px/1.1 "Sora",system-ui,sans-serif;margin:2px 0 4px;letter-spacing:-.01em}
-.m2 .mission p{margin:0 0 8px;font-size:14px;color:rgba(253,238,216,.9)}
-.m2 .row{display:flex;flex-wrap:wrap;gap:6px}
-.m2 button{min-height:44px;border:1px solid rgba(255,190,110,.3);border-radius:12px;padding:0 14px;font:600 14px "Sora",sans-serif;background:rgba(255,170,80,.16);color:var(--ink);cursor:pointer}
+.m2 button{min-height:44px;border:1px solid rgba(255,190,110,.3);border-radius:12px;padding:0 14px;font:600 14px "Sora",sans-serif;background:rgba(255,170,80,.16);color:var(--ink);cursor:pointer;touch-action:manipulation}
 .m2 button:hover{background:rgba(255,170,80,.28)}
-.m2 button.alt{background:rgba(255,255,255,.06);border-color:rgba(255,190,110,.18)}
+.m2 button.alt{background:rgba(24,12,4,.55);border-color:rgba(255,190,110,.22);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .m2 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* the shared win card, in amber: its custom properties are set on the card itself, so the mission names it to win over the defaults */
+.m2 .wincard{--wc-bg:#1b0e05;--wc-ink:#fdeed8;--wc-line:rgba(255,190,110,.25);--wc-glow:rgba(255,140,50,.25);--wc-backdrop:rgba(10,4,0,.7);--wc-star:#ffcf6a;--wc-star-glow:rgba(255,190,90,.6);  --wc-btn:rgba(255,170,80,.16);--wc-btn-hover:rgba(255,170,80,.3);--wc-btn-line:rgba(255,190,110,.32);--wc-focus:#ffd9a0}
+
+/* top: the readout and the two small buttons under it */
+.m2 .top{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.m2 .nav{display:flex;gap:6px;pointer-events:auto}
+.m2 .read{position:relative;width:min(440px,100%);display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"el who slips" "cnt cnt cnt" "states states states";gap:8px 12px;align-items:center}
+.m2 .el{grid-area:el;position:relative;width:58px;height:58px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(150deg,rgba(255,196,110,.28),rgba(255,140,50,.1));border:1px solid rgba(255,196,120,.5);box-shadow:0 0 18px rgba(255,160,70,.25)}
+.m2 .el b{font:700 28px/1 "Sora",sans-serif;margin-top:6px}
+.m2 .el .z{position:absolute;left:6px;top:4px;font:600 12px/1 "Sora",sans-serif;color:var(--muted)}
+.m2 .who .nm{font:600 21px/1.1 "Sora",sans-serif;letter-spacing:-.01em}
+.m2 .who .sub{font-size:12.5px;color:var(--muted)}
+.m2 .slips{grid-area:slips;text-align:right;font-size:13px;color:var(--muted);white-space:nowrap}
+.m2 .slips b{color:var(--ink);font-size:19px;margin:0 4px}
+.m2 .slips .st{display:block;color:#ffd070;font-size:15px;letter-spacing:2px;line-height:1.1}
+.m2 .cnt{grid-area:cnt;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:6px 10px}
+.m2 .cnt li{display:flex;align-items:baseline;gap:4px;white-space:nowrap;font-size:13px;color:var(--muted)}
+.m2 .cnt li b{color:var(--ink);font-size:18px}
+.m2 .cnt li em{font-style:normal;font-size:12px}
+.m2 .cnt li i{width:10px;height:10px;border-radius:50%;align-self:center;flex:none;box-shadow:0 0 8px currentColor}
+.m2 .cnt .p i{background:var(--pc);color:var(--pc)}
+.m2 .cnt .n i{background:var(--nc);color:var(--nc)}
+.m2 .cnt .e i{background:var(--ec);color:var(--ec)}
+.m2 .states{grid-area:states;display:flex;flex-wrap:wrap;gap:6px}
+.m2 .pill{display:inline-flex;align-items:baseline;gap:4px;padding:3px 11px;border-radius:99px;font-size:12.5px;color:var(--muted);background:rgba(255,255,255,.06);border:1px solid rgba(255,190,110,.16);white-space:nowrap}
+.m2 .pill b{color:var(--ink);font-size:14px}
+.m2 .pill small{font-size:12px}
+.m2 .pill.ch.minus{background:rgba(255,200,110,.2);border-color:rgba(255,210,122,.65);color:#ffe2b0;box-shadow:0 0 14px rgba(255,190,90,.3)}
+.m2 .pill.ch.plus{background:rgba(91,141,255,.22);border-color:rgba(130,170,255,.7);color:#cfe0ff;box-shadow:0 0 14px rgba(91,141,255,.35)}
+.m2 .pill.tn.tun{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.5);color:#fff}
+.m2 .pill.cr{color:#ffe2b0;border-color:rgba(255,210,122,.4)}
+.m2 .chip{position:absolute;right:0;top:calc(100% + 6px);white-space:nowrap;padding:5px 12px;border-radius:99px;font-weight:700;font-size:13px;color:#2a1304;background:linear-gradient(90deg,#ffd27a,#ffb25a);opacity:0;transform:translateY(-4px);transition:opacity .25s,transform .25s;box-shadow:0 0 16px rgba(255,190,90,.4);pointer-events:none}
+.m2 .chip.on{opacity:1;transform:none}
+
+/* the first-time bounce card: the game slows, and one sentence says why */
+.m2 .mid{display:flex;justify-content:center;align-items:flex-start}
+.m2 .bcard{pointer-events:auto;max-width:440px;margin-top:6px;background:rgba(24,12,4,.92);border:1px solid rgba(255,200,120,.45);border-radius:18px;padding:14px 16px 12px;box-shadow:0 0 44px rgba(255,150,60,.25),0 12px 30px rgba(0,0,0,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);animation:bcard .35s ease-out}
+.m2 .bcard .bk{font-size:12px;color:#ffc87a;letter-spacing:.04em;text-transform:uppercase;font-weight:600}
+.m2 .bcard h3{font:600 19px/1.2 "Sora",sans-serif;margin:3px 0 6px}
+.m2 .bcard p{margin:0 0 10px;font-size:14.5px;color:rgba(253,238,216,.92)}
+@keyframes bcard{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+
+/* bottom: the toast, the key help and the controls */
+.m2 .bottom{display:flex;flex-direction:column;align-items:center;gap:8px}
+.m2 .toast{max-width:560px;background:rgba(24,12,4,.88);border:1px solid var(--line);color:var(--ink);border-radius:14px;padding:11px 16px;opacity:0;transform:translateY(8px);transition:opacity .3s,transform .3s;font-size:14.5px;box-shadow:0 0 24px rgba(255,150,60,.15);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);min-height:0}
+.m2 .toast.on{opacity:1;transform:none}
+.m2 .toast:not(.on){visibility:hidden}
+.m2 .keyhelp{pointer-events:auto;font-size:12.5px;color:var(--muted);padding:5px 12px;border-radius:99px;background:rgba(24,12,4,.55);border:1px solid rgba(255,190,110,.14)}
+.m2 .keyhelp b{color:var(--ink)}
+.m2 .controls{display:flex;align-items:flex-end;justify-content:center;gap:12px;pointer-events:auto;width:100%}
+.m2 .seg,.m2 .tun,.m2 .drop{position:relative;display:flex;align-items:stretch}
+.m2 .seg{gap:0;border-radius:20px;background:rgba(24,12,4,.66);border:1px solid rgba(255,190,110,.28);padding:4px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.m2 .seg button,.m2 .tun,.m2 .drop{min-height:62px;flex-direction:column;justify-content:center;align-items:center;gap:0;line-height:1.1}
+.m2 .seg button{display:flex;width:68px;border-radius:16px;border-color:transparent;background:transparent;font-size:15px}
+.m2 .seg button b{font:700 28px/1 "Sora",sans-serif}
+.m2 .seg button.off b{font-size:17px}
+.m2 .seg button small,.m2 .tun small,.m2 .drop small{font-size:11px;color:var(--muted);font-weight:500;margin-top:2px}
+.m2 .seg button.neg.on{background:rgba(255,200,110,.3);border-color:rgba(255,210,122,.8);box-shadow:0 0 18px rgba(255,190,90,.45);color:#ffe9c4}
+.m2 .seg button.pos.on{background:rgba(91,141,255,.32);border-color:rgba(130,170,255,.85);box-shadow:0 0 18px rgba(91,141,255,.5);color:#dbe7ff}
+.m2 .seg button.off.on{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2)}
+.m2 .cap{font-size:11px;color:var(--muted);font-weight:500;margin-top:2px}
+.m2 .tun{display:flex;width:104px;border-radius:20px;background:rgba(24,12,4,.66);border-color:rgba(255,190,110,.28);padding:0 10px}
+.m2 .tun b{font:700 19px/1 "Sora",sans-serif}
+.m2 .tun.on{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.7);box-shadow:0 0 20px rgba(255,255,255,.28)}
+.m2 .drop{display:flex;width:96px;border-radius:20px;background:rgba(255,170,80,.26);border-color:rgba(255,200,120,.6)}
+.m2 .drop b{font:700 16px/1 "Sora",sans-serif}
+/* a locked setting: dim, a lock, and a shake when it is tried */
+.m2 .seg.locked button.neg,.m2 .seg.locked button.pos,.m2 .tun.locked{opacity:.42;filter:saturate(.4);cursor:not-allowed}
+.m2 .seg .lock,.m2 .tun .lock{position:absolute;color:#ffd9a0;opacity:.95}
+.m2 .seg .lock{left:50%;top:50%;transform:translate(-50%,-50%);width:20px;height:20px;padding:3px;border-radius:50%;background:rgba(20,10,3,.85)}
+.m2 .tun .lock{right:8px;top:7px}
+.m2 .shake{animation:shake .35s ease-in-out}
+@keyframes shake{20%{transform:translateX(-5px)}45%{transform:translateX(5px)}70%{transform:translateX(-3px)}}
+
+/* orbital labels, pinned to the orbitals */
+.m2 .labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.m2 .lbl{position:absolute;left:0;top:0;white-space:nowrap;font:600 12.5px/1 "Sora",sans-serif;color:var(--ink);background:rgba(24,12,4,.72);border:1px solid rgba(255,190,110,.3);border-radius:99px;padding:5px 9px}
+.m2 .lbl span{letter-spacing:1px;color:var(--ec);margin-left:2px}
+.m2 .lbl.nuc{font-weight:500;color:var(--muted);background:rgba(24,12,4,.5)}
+.m2 .lbl.some{border-color:rgba(255,210,122,.6)}
+.m2 .lbl.full{border-color:rgba(255,210,122,.9);box-shadow:0 0 12px rgba(255,190,90,.4)}
+
 @media(max-width:700px){
- .m2 h1{font-size:20px}
- .m2 .mission p,.m2 .tag{display:none}
  .m2 .card{padding:9px 11px}
+ .m2 .read{gap:6px 10px}
+ .m2 .el{width:50px;height:50px}
+ .m2 .el b{font-size:24px}
+ .m2 .who .nm{font-size:18px}
+ .m2 .who .sub{display:none}
+ .m2 .cnt li span{display:none}
+ .m2 .cnt{grid-template-columns:repeat(3,1fr)}
+ .m2 .cnt li{justify-content:center;gap:5px}
+ .m2 .cnt .p::after{content:"p"}.m2 .cnt .n::after{content:"n"}.m2 .cnt .e::after{content:"e"}
+ .m2 .pill small{display:none}
+ .m2 .controls{gap:6px}
+ .m2 .seg button{width:54px}
+ .m2 .tun{width:80px;padding:0 6px}
+ .m2 .drop{width:78px}
+ .m2 .toast{font-size:13.5px;padding:9px 13px}
+ .m2 .bcard{margin-top:0}
+ .m2 .lbl{font-size:11.5px;padding:4px 7px}
 }
+@media(prefers-reduced-motion:reduce){.m2 .bcard,.m2 .shake{animation:none}}

@@ -17,11 +17,11 @@ The same loop runs for every chapter. Nothing reloads the page: it is one React 
 1. **Design first.** Grill it in its own thread (see [WORKFLOW.md](WORKFLOW.md)) and record the puzzle, the hero's abilities, the book lessons it packs and its visual theme in GAME_DESIGN.md.
 2. **Data.** Add or update its entry in `src/data/chapters.ts`: id `<chapter>-<n>`, route `#/<chapter>/<n>`. Keep `built: false` until it is playable, then flip it. The map, the planet view and the save all follow that flag.
 3. **Code** in `src/missions/<chapter>-<n>/`, shaped like `matter-1`:
-   - `sim/`: the rules and state as plain TypeScript, driven from `useFrame`, never from React state. This is what unit tests and scripted checks drive.
+   - `sim/`: the rules and state as plain TypeScript, driven from `useFrame`, never from React state. This is what unit tests and scripted checks drive. Matter 2's has the rules (`forge.ts`), tap picking against a projector function (`pick.ts`) and a scripted player (`bot.ts`); give a 3D mission a `Projector` (world point → screen pixels) instead of ray casts, so picking tests need no camera.
    - `scene.ts` and `Stage.tsx`: the scene, built from `src/look/` with the mission's own theme. The scene drives the camera. A mission whose camera orbits (Matter 2) keeps it in a plain-TypeScript `orbit.ts` that the stage feeds pointer drags to.
    - `ui/`: React overlays only (HUD, state-change card, labels). The win card is shared: see below.
    - `game.ts`: ties them together; exposes `result` (stars, hits, seconds) and `reward`, and calls `save.recordFinish(id, stars)` on the win.
-   - `?debug` on the URL exposes the game as `window.__<short id>` (`window.__m1`, `window.__m2`). Matter 2's also carries `stats` (pixel ratio, draw calls, shader errors).
+   - `?debug` on the URL exposes the game as `window.__<short id>` (`window.__m1`, `window.__m2`). Matter 2's also carries `stats` (pixel ratio, draw calls, shader errors), `forge` (the rules: `setSetting`, `flyTo…`, `release`, `step`, the atom's counts) and `bot` (a scripted player: `bot.forgeNeon()` plays a whole run through the same controls, `bot.forgeNeon(f => f.protons >= 6)` stops early). A mission whose rules are an object with a step function and a scripted player can be driven to any state this way for screenshots.
 4. **Rules every mission keeps:**
    - Stars by hits: ★★★ for 0–2 hits, ★★ for up to 10, ★ for finishing. Knockback, never game over.
    - State-change moments: the game slows and shows a card with the real number, a before → after model and one sentence on why. A repeat shows only a chip.
@@ -35,11 +35,11 @@ The same loop runs for every chapter. Nothing reloads the page: it is one React 
 
 ### The win card
 
-`src/components/WinCard.tsx` is the card every mission shows: `<WinCard hero="Tardi" chapter="matter" stars={…} message="…" reward={() => game.reward} onPlayAgain={…} />`. `stars` is `null` while playing (the card is closed) and 1 to 3 on the win. The mission writes `message` (its score, its time, what the third star needs). "Back to map" queues the reward and goes to `#/<chapter>`. Its look is custom properties in `src/components/wincard.css` (`--wc-bg`, `--wc-ink`, `--wc-star`, and so on); the defaults are Matter 1's, so a mission with another palette sets them on its root. Matter 1's `ui/WinDialog.tsx` is a thin wrapper.
+`src/components/WinCard.tsx` is the card every mission shows: `<WinCard hero="Tardi" chapter="matter" stars={…} message="…" reward={() => game.reward} onPlayAgain={…} />`. `stars` is `null` while playing (the card is closed) and 1 to 3 on the win. The mission writes `message` (its score, its time, what the third star needs). "Back to map" queues the reward and goes to `#/<chapter>`. Its look is custom properties in `src/components/wincard.css` (`--wc-bg`, `--wc-ink`, `--wc-star`, and so on); the defaults are Matter 1's. The card declares them on itself, so a mission with another palette overrides them with a selector that beats `.wincard` (Matter 2: `.m2 .wincard{…}`); setting them on an ancestor does nothing. Matter 1's `ui/WinDialog.tsx` is a thin wrapper.
 
 ### Still to share
 
-`audio.ts`, `toasts.ts`, `bubble.ts`, `labels.ts` and `ui/MomentCard.tsx` in `matter-1` are generic. Move each to shared code when a second mission needs it (Matter 2's forge, session 2, is likely to want the toasts, the sound and the moment card), not before.
+`toasts.ts` moved to `src/lib/toasts.ts` (Matter 1 and Matter 2 both use it). `audio.ts`, `bubble.ts`, `labels.ts` and `ui/MomentCard.tsx` in `matter-1` are still Matter 1's: Matter 2 has no sound yet and wrote its own first-time card and chip (`ui/Hud.tsx`, `texts.ts`) and its own orbital labels. Move one to shared code when a second mission really reuses it (Matter 2's session 3 moment cards are the likely next user of the card).
 
 ## Adding a chapter
 

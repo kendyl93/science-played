@@ -6,6 +6,10 @@ import { PALETTE } from './palette'
 import type { Matter2Game } from './game'
 import { createMatter2World, FOV } from './scene'
 
+/** a press that moves less than this many pixels and lasts less than this many milliseconds is a tap */
+const TAP_MOVE = 10
+const TAP_MS = 450
+
 interface StageProps {
   game: Matter2Game
   /** phones: a lighter scene, pixel ratio 1.5 at most, bloom at half resolution; decided once when the screen opens */
@@ -40,16 +44,18 @@ export function Stage(props: StageProps) {
 function World({ game, small, reduced, onReady }: StageProps) {
   const { gl, scene, camera, size } = useThree()
   const dpr = useThree((s) => s.viewport.dpr)
-  const world = useMemo(() => createMatter2World({ small, reduced }, camera as THREE.PerspectiveCamera, game.orbit), [camera, game, small, reduced])
+  const world = useMemo(() => createMatter2World({ small, reduced }, camera as THREE.PerspectiveCamera, game.orbit, game.forge), [camera, game, small, reduced])
   const post = useMemo(() => createPost(gl, scene, camera, { small, ...PALETTE.post }), [gl, scene, camera, small])
 
   useEffect(() => {
     scene.add(world.root)
     scene.fog = world.fog
     game.stats.objects = world.objects
+    game.project = world.project
     return () => {
       scene.remove(world.root)
       scene.fog = null
+      world.dispose()
       disposeTree(world.root)
     }
   }, [scene, world, game])
@@ -62,15 +68,17 @@ function World({ game, small, reduced, onReady }: StageProps) {
   }, [world, post, game, size.width, size.height, dpr])
 
   // drag, on a mouse or a finger, orbits the camera. One pointer at a time; a second finger is ignored.
+  // A press that barely moves and lets go quickly is a tap, not a drag: it sends Tardi to whatever is under it.
   useEffect(() => {
     const el = gl.domElement
-    let id = -1, lx = 0, ly = 0, lt = 0
+    let id = -1, lx = 0, ly = 0, lt = 0, sx = 0, sy = 0, st = 0, moved = 0
     const down = (e: PointerEvent) => {
       if (id !== -1 || (e.pointerType === 'mouse' && e.button !== 0)) return
       id = e.pointerId
-      lx = e.clientX
-      ly = e.clientY
-      lt = e.timeStamp
+      lx = sx = e.clientX
+      ly = sy = e.clientY
+      lt = st = e.timeStamp
+      moved = 0
       try {
         el.setPointerCapture(id)
       } catch {
@@ -81,6 +89,7 @@ function World({ game, small, reduced, onReady }: StageProps) {
     }
     const move = (e: PointerEvent) => {
       if (e.pointerId !== id) return
+      moved = Math.max(moved, Math.hypot(e.clientX - sx, e.clientY - sy))
       game.orbit.drag(e.clientX - lx, e.clientY - ly, (e.timeStamp - lt) / 1000, el.clientHeight)
       lx = e.clientX
       ly = e.clientY
@@ -91,6 +100,10 @@ function World({ game, small, reduced, onReady }: StageProps) {
       id = -1
       el.style.cursor = 'grab'
       game.orbit.end()
+      if (e.type === 'pointerup' && moved < TAP_MOVE && e.timeStamp - st < TAP_MS) {
+        const r = el.getBoundingClientRect()
+        game.tap(e.clientX - r.left, e.clientY - r.top)
+      }
     }
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
@@ -114,6 +127,7 @@ function World({ game, small, reduced, onReady }: StageProps) {
     post.setTime(world.time)
     gl.info.reset()
     post.render()
+    game.afterDraw()
     game.stats.calls = gl.info.render.calls
     if (!ready.current) {
       ready.current = true

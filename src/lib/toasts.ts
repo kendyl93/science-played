@@ -1,4 +1,4 @@
-import { createStore, type Store } from '../../lib/store'
+import { createStore, type Store } from './store'
 
 export interface ToastView {
   text: string

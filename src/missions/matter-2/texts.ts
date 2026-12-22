@@ -1,0 +1,57 @@
+import type { BounceKind, HitKind, Kind } from './sim/forge'
+
+/** The one sentence on why, for each kind of bounce: a card the first time it happens, a chip after that. */
+export const BOUNCES: Record<BounceKind, { title: string; why: string; chip: string }> = {
+  repel: {
+    title: 'Bounce: like charges repel',
+    why: 'Two protons both carry + charge and push each other away; a neutron between them holds the nucleus together, so add one first.',
+    chip: 'Bounce · like charges repel',
+  },
+  full: {
+    title: 'Bounce: the orbital is full',
+    why: 'An orbital holds at most 2 electrons, so a third one has nowhere to sit and spins off.',
+    chip: 'Bounce · an orbital holds 2',
+  },
+  fall: {
+    title: 'Bounce: electrons fill from the nucleus out',
+    why: 'An electron drops to the lowest orbital that has room, and gives off its extra energy as a flash of light.',
+    chip: 'Bounce · fills from the nucleus out',
+  },
+  neutral: {
+    title: 'Bounce: one electron for each proton',
+    why: 'An atom keeps as many electrons as protons; an extra electron is pushed away, because like charges repel.',
+    chip: 'Bounce · one electron per proton',
+  },
+}
+
+/** `({Q})` style key hints in a text: kept on a keyboard, dropped on a touch screen, where the buttons carry the labels */
+export const withKeys = (s: string, touch: boolean) => s.replace(/ \(\{(\w)\}\)/g, (_, k) => (touch ? '' : ` (${k})`))
+
+export const HITS: Record<HitKind, { first: string; again: string }> = {
+  charge: {
+    first: 'Thrown back! You carried a particle with the same charge as yours, and like charges repel. Your charge is off now: carry protons at charge –, electrons at charge +, or either one at off.',
+    again: 'Thrown back: same charge as the particle you carried.',
+  },
+  alpha: {
+    first: 'Hit by a stray alpha particle! It is heavy (2 protons and 2 neutrons) and does not stop for Tardi. Curl into a tun ({T}) when one crosses your way, or pull it in with charge –.',
+    again: 'Hit by a stray alpha. Curl up ({T}) or pull it in with charge –.',
+  },
+}
+
+const SIGN = (k: Kind) => (k === 'e' ? '–' : '+')
+export const HINTS = {
+  pull: (k: Kind) =>
+    k === 'e'
+      ? 'Electrons are –. Flip your charge to + ({E}) and they come to you.'
+      : `${k === 'a' ? 'Alpha particles' : 'Protons'} are ${SIGN(k)}. Flip your charge to – ({Q}) and they come to you.`,
+  busy: () => 'Tardi carries one particle at a time. Put this one into the nucleus or an orbital first.',
+  'wrong-place': (k: Kind) => (k === 'e' ? 'Electrons go into an orbital, not the nucleus. Tap a glowing orbital.' : 'Protons, neutrons and alphas go into the nucleus, not an orbital. Tap the nucleus.'),
+}
+
+export const WELCOME =
+  'Forge neon: 10 protons, 10 neutrons, 10 electrons. Tap a particle to fly to it. Charge – ({Q}) pulls protons, charge + ({E}) pulls electrons; neutrons are caught by touch. Then tap the nucleus or an orbital.'
+
+export const LOCKED = {
+  tun: 'Charge and tun lock each other out: turn the charge off to curl up.',
+  charge: 'Curled in a tun, Tardi cannot flip its charge. Uncurl first ({T}).',
+}

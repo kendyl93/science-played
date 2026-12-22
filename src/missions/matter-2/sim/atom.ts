@@ -92,7 +92,7 @@ export function sampleOrbital(id: OrbitalId, r: Rng): Vec3 {
 }
 
 // A 2p lobe's surface: a teardrop along the axis, from `y0` to `y1` out, `W` wide at its widest.
-const LOBE = { y0: 1.9, y1: 8.7, W: 1.8 }
+export const LOBE = { y0: 1.9, y1: 8.7, W: 1.8 }
 const lobeNorm = Math.pow(0.54, 0.5) * Math.pow(0.46, 0.42)
 const lobeW = (t: number) => (LOBE.W * Math.pow(t, 0.5) * Math.pow(1 - t, 0.42)) / lobeNorm
 

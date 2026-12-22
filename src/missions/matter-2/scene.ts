@@ -2,8 +2,11 @@ import * as THREE from 'three'
 import { GL, Look, addBeams, addCloud, addPoints, addSkyDome, createTardi, fogU, makeRng, pointsGeo, sstep, type Rng } from '../../look'
 import type { Orbit } from './orbit'
 import { framingDistance } from './orbit'
-import { color, DUST, HAZE, HAZE_SHARE, PALETTE } from './palette'
-import { CARBON, DUST_SHARE, NUCLEON_R, dustPoint, packNucleus, sampleOrbital, type OrbitalId, type Vec3 } from './sim/atom'
+import type { Forge, Particle } from './sim/forge'
+import { FORGE } from './sim/forge'
+import type { Projector } from './sim/pick'
+import { color, DUST, FREE, GAIN, HAZE, HAZE_SHARE, PALETTE } from './palette'
+import { DUST_SHARE, NUCLEON_R, ORBITAL_IDS, dustPoint, packNucleus, sampleOrbital, type OrbitalId, type Vec3 } from './sim/atom'
 
 /** the camera's vertical field of view; the Stage sets it on the camera */
 export const FOV = 38
@@ -23,15 +26,17 @@ export interface Matter2World {
   readonly time: number
   /** call when the canvas size or pixel ratio changes */
   resize(width: number, height: number, dpr: number): void
+  /** where a world point lands on screen (CSS pixels, and its distance from the camera); null behind the camera */
+  project: Projector
   /** draw one frame: nucleus, electrons, Tardi, the far layer, then the camera from the orbit */
   update(dt: number): void
   readonly orbitals: Record<OrbitalId, OrbitalView>
   /** how many things the scene draws, for scripted checks */
   readonly objects: number
+  /** stop listening to the forge */
+  dispose(): void
 }
 
-/** where Tardi floats: beside the +x lobe, a little toward the camera's side */
-const TARDI_AT: Vec3 = [7.2, 2.6, 3.0]
 /** Tardi's body is built for a 0.8 scale; the atom is bigger than Matter 1's box */
 const TARDI_SCALE = 1.19
 
@@ -45,7 +50,7 @@ const dirOn = (r: Rng): Vec3 => {
  * dust, six electrons, an amber haze with light falling through, faint distant atoms and Tardi floating by a lobe.
  * The camera is driven here from the `Orbit`.
  */
-export function createMatter2World(opts: { small: boolean; reduced: boolean }, camera: THREE.PerspectiveCamera, orbit: Orbit): Matter2World {
+export function createMatter2World(opts: { small: boolean; reduced: boolean }, camera: THREE.PerspectiveCamera, orbit: Orbit, forge: Forge): Matter2World {
   const look = new Look(opts)
   const { small, reduced, RR, u: U } = look
   const root = new THREE.Group()
@@ -80,9 +85,15 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
     orbitals[id] = { dust, grains, haze }
   }
 
-  // ---- nucleus: carbon-12, 6 protons (blue, each with a "+") and 6 neutrons (red). Its own random source keeps it the same on every device. ----
-  const nucleus = packNucleus(makeRng(12), CARBON.protons, CARBON.neutrons)
-  const NN = nucleus.pos.length
+  // the orbitals dim when empty and fill up as electrons arrive; each cloud's gain is eased toward its target every frame
+  const gainMats = {} as Record<OrbitalId, THREE.ShaderMaterial[]>
+  for (const id of ORBITAL_IDS) gainMats[id] = [orbitals[id].dust, orbitals[id].grains, orbitals[id].haze].map((p) => p.material as THREE.ShaderMaterial)
+  const gain = Object.fromEntries(ORBITAL_IDS.map((id) => [id, 0])) as Record<OrbitalId, number>
+  /** a placed electron makes its orbital flare for a moment */
+  const pulse = Object.fromEntries(ORBITAL_IDS.map((id) => [id, 0])) as Record<OrbitalId, number>
+
+  // ---- nucleus: protons (blue, each with a "+") and neutrons (red), as many as the forge says. Its own random source keeps it the same on every device. ----
+  const NCAP = 20
   const nucMat = new THREE.ShaderMaterial({
     uniforms: { uTime: U.uTime, uP: { value: color(P.proton) }, uN: { value: color(P.neutron) }, uPlus: { value: color(P.plus) }, uL: { value: new THREE.Vector3() }, ...fogU() },
     fog: true,
@@ -114,35 +125,210 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
         }
         gl_FragColor=vec4(mix(c,fogColor,fogF(vD)),1.); }`,
   })
-  const nucGeo = new THREE.IcosahedronGeometry(1, small ? 3 : 4)
-  nucGeo.setAttribute('aK', new THREE.InstancedBufferAttribute(Float32Array.from(nucleus.kind), 1))
-  const nuc = new THREE.InstancedMesh(nucGeo, nucMat, NN)
+  const sphere = new THREE.IcosahedronGeometry(1, small ? 3 : 4)
+  const nucGeo = sphere.clone()
+  const nucK = new THREE.InstancedBufferAttribute(new Float32Array(NCAP), 1)
+  nucK.setUsage(THREE.DynamicDrawUsage)
+  nucGeo.setAttribute('aK', nucK)
+  const nuc = new THREE.InstancedMesh(nucGeo, nucMat, NCAP)
   nuc.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   nuc.frustumCulled = false
   nuc.renderOrder = 5
   nuc.name = 'nucleus'
   add(nuc)
-  // a two-tone halo: warm over the whole nucleus, blue on the protons' side and red on the neutrons'
-  {
-    const g = pointsGeo(4), a = g.attributes
-    const set = (i: number, c: number[], s: number, al: number, x: number) => {
-      a.position.setXYZ(i, x, 0, 0)
-      a.aCol.setXYZ(i, c[0], c[1], c[2])
-      a.aSize.setX(i, s)
-      a.aA.setX(i, al)
-    }
-    set(0, P.nucleusGlow, 9, 0.55, 0)
-    set(1, P.nucleusGlow, 4.2, 0.9, 0)
-    set(2, P.proton, 6, 0.25, 0.4)
-    set(3, P.neutron, 6, 0.25, -0.4)
-    addPoints(root, g, look.pointsMat(0, 0), 1)
-  }
+  // a two-tone halo: warm over the whole nucleus, blue on the protons' side and red on the neutrons'; it swells as the nucleus grows
+  const haloG = pointsGeo(4)
+  addPoints(root, haloG, look.pointsMat(0, 0), 1)
+  const HALO: [number[], number, number, number][] = [[P.nucleusGlow, 9, 0.55, 0], [P.nucleusGlow, 4.2, 0.9, 0], [P.proton, 6, 0.25, 0.4], [P.neutron, 6, 0.25, -0.4]]
   const nucLight = new THREE.Vector3(-0.4, 0.8, 0.5)
 
-  // ---- electrons: carbon's six, each gliding between likely places in its orbital ----
-  const elec = CARBON.electrons.map((id) => ({ id, a: sampleOrbital(id, look), b: sampleOrbital(id, look), t: RR(0, 1), d: RR(0.9, 1.8) }))
-  const eG = pointsGeo(elec.length * 2)
+  /** the nucleons as drawn: each eases toward its place in the packed nucleus, and a new one grows as it arrives */
+  interface Slot {
+    kind: 0 | 1
+    pos: Vec3
+    target: Vec3
+    grow: number
+  }
+  let slots: Slot[] = []
+  /** where the next nucleons come in from (the release point), set by the forge's events */
+  let entry: Vec3 | null = null
+  const shown = { p: 0, n: 0 }
+  function syncNucleus() {
+    const want = { p: forge.protons, n: forge.neutrons }
+    if (want.p === shown.p && want.n === shown.n) return
+    const rebuild = want.p < shown.p || want.n < shown.n
+    if (rebuild) slots = []
+    const pack = packNucleus(makeRng(12 + want.p * 37 + want.n), want.p, want.n)
+    const have = { 0: slots.filter((s) => s.kind === 0).length, 1: slots.filter((s) => s.kind === 1).length }
+    for (const k of [0, 1] as const)
+      for (let i = have[k]; i < (k === 0 ? want.p : want.n); i++) {
+        const at: Vec3 = entry ? [entry[0], entry[1], entry[2]] : [0, 0, 0]
+        slots.push({ kind: k, pos: at, target: at, grow: entry ? 0 : 1 })
+      }
+    // give each nucleon the nearest free place of its kind in the new packing
+    for (const k of [0, 1] as const) {
+      const mine = slots.filter((s) => s.kind === k)
+      const free = pack.pos.filter((_, i) => pack.kind[i] === k)
+      const pairs: [number, number, number][] = []
+      mine.forEach((s, i) => free.forEach((f, j) => pairs.push([Math.hypot(s.pos[0] - f[0], s.pos[1] - f[1], s.pos[2] - f[2]), i, j])))
+      pairs.sort((x, y) => x[0] - y[0])
+      const usedS = new Set<number>(), usedF = new Set<number>()
+      for (const [, i, j] of pairs) {
+        if (usedS.has(i) || usedF.has(j)) continue
+        usedS.add(i)
+        usedF.add(j)
+        mine[i].target = free[j]
+      }
+    }
+    if (rebuild || !entry) for (const s of slots) if (!entry) s.pos = [...s.target] as Vec3
+    shown.p = want.p
+    shown.n = want.n
+    entry = null
+    nucK.array.set(slots.map((s) => s.kind))
+    nucK.needsUpdate = true
+    nuc.count = slots.length
+  }
+
+  // ---- free particles: protons and neutrons as spheres, an alpha as four, electrons as bright dots, each with a halo ----
+  const FCAP = 40
+  const freeGeo = sphere.clone()
+  const freeK = new THREE.InstancedBufferAttribute(new Float32Array(FCAP * 4), 1)
+  freeK.setUsage(THREE.DynamicDrawUsage)
+  freeGeo.setAttribute('aK', freeK)
+  const free = new THREE.InstancedMesh(freeGeo, nucMat, FCAP * 4)
+  free.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+  free.frustumCulled = false
+  free.renderOrder = 6
+  free.name = 'free particles'
+  free.count = 0
+  add(free)
+  const haloF = pointsGeo(FCAP), coreF = pointsGeo(FCAP), trailF = pointsGeo(FCAP * 4), pullF = pointsGeo(64)
+  addPoints(root, haloF, look.pointsMat(0, 0), 4)
+  addPoints(root, coreF, look.pointsMat(2, 0), 8)
+  addPoints(root, trailF, look.pointsMat(0, 0), 4)
+  addPoints(root, pullF, look.pointsMat(0, 0), 8)
+  // an alpha: two protons and two neutrons, stuck together at the corners of a tetrahedron
+  const TET: Vec3[] = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map((v) => v.map((x) => (x / Math.sqrt(3)) * 0.5) as Vec3)
+  const FREE_R = 0.62, ALPHA_R = 0.44
+
+  // ---- electrons: each placed one glides between likely places in its orbital ----
+  // the first six draws keep the scene's random source where it stood when carbon's six were drawn here, so the background is unchanged
+  for (const id of ['s1', 's1', 's2', 's2', 'px', 'py'] as OrbitalId[]) (sampleOrbital(id, look), sampleOrbital(id, look), RR(0, 1), RR(0.9, 1.8))
+  const erng = makeRng(31)
+  interface Electron {
+    id: OrbitalId
+    a: Vec3
+    b: Vec3
+    t: number
+    d: number
+    age: number
+  }
+  const ECAP = 12
+  let elec: Electron[] = []
+  const eG = pointsGeo(ECAP * 2)
   addPoints(root, eG, look.pointsMat(2, 0), 7)
+  /** where an electron that just arrived comes in from, per orbital */
+  const arrive: Partial<Record<OrbitalId, Vec3>> = {}
+  function syncElectrons() {
+    const have = (id: OrbitalId) => elec.filter((e) => e.id === id).length
+    for (const id of ORBITAL_IDS) {
+      let n = have(id)
+      while (n < forge.electrons[id] && elec.length < ECAP) {
+        const from = arrive[id]
+        elec.push({ id, a: from ? [...from] as Vec3 : sampleOrbital(id, erng), b: sampleOrbital(id, erng), t: from ? 0 : erng.rnd(), d: from ? 0.8 : erng.RR(0.9, 1.8), age: from ? 0 : 9 })
+        delete arrive[id]
+        n++
+      }
+      while (n > forge.electrons[id]) {
+        elec.splice(elec.findIndex((e) => e.id === id), 1)
+        n--
+      }
+    }
+  }
+
+  // ---- light effects: soft flashes and rings (bounces, hits, placed particles) ----
+  interface Fx {
+    pos: Vec3
+    col: number[]
+    s0: number
+    s1: number
+    life: number
+    t: number
+    a: number
+  }
+  const FXCAP = 28
+  const fxG = pointsGeo(FXCAP), fxRingG = pointsGeo(FXCAP)
+  addPoints(root, fxG, look.pointsMat(0, 0), 9)
+  addPoints(root, fxRingG, look.pointsMat(1, 0), 9)
+  const fx: Fx[] = [], fxRing: Fx[] = []
+  const burst = (list: Fx[], pos: Vec3, col: number[], s0: number, s1: number, life: number, a = 1) => {
+    if (list.length >= FXCAP) list.shift()
+    list.push({ pos: [...pos] as Vec3, col, s0, s1, life, t: 0, a })
+  }
+  const writeFx = (g: THREE.BufferGeometry, list: Fx[], dt: number) => {
+    const a = g.attributes
+    for (let i = list.length - 1; i >= 0; i--) if ((list[i].t += dt) >= list[i].life) list.splice(i, 1)
+    for (let i = 0; i < FXCAP; i++) {
+      const f = list[i]
+      if (!f) {
+        a.aA.setX(i, 0)
+        continue
+      }
+      const k = f.t / f.life, e = 1 - (1 - k) * (1 - k)
+      a.position.setXYZ(i, f.pos[0], f.pos[1], f.pos[2])
+      a.aCol.setXYZ(i, f.col[0], f.col[1], f.col[2])
+      a.aSize.setX(i, f.s0 + (f.s1 - f.s0) * e)
+      a.aA.setX(i, f.a * (1 - k) * (1 - k))
+    }
+    a.position.needsUpdate = a.aCol.needsUpdate = a.aSize.needsUpdate = a.aA.needsUpdate = true
+  }
+  const offEvents = forge.on((e) => {
+    switch (e.type) {
+      case 'reset':
+        slots = []
+        shown.p = shown.n = 0
+        elec = []
+        entry = null
+        fx.length = fxRing.length = 0
+        break
+      case 'placed':
+        if (e.where === 'nucleus') {
+          entry = e.at
+          burst(fx, [0, 0, 0], P.nucleusGlow, 5, 13, 0.7, 0.7)
+        } else {
+          arrive[e.where] = e.at
+          pulse[e.where] = 1
+          burst(fx, e.at, FREE.flash, 1.5, 5, 0.5, 0.8)
+        }
+        break
+      case 'bounce':
+        if (e.kind === 'fall' && e.to) {
+          arrive[e.to] = e.at
+          pulse[e.to] = 1.4
+          burst(fx, e.at, FREE.flash, 2, 16, 0.9, 1)
+          burst(fxRing, e.at, FREE.flash, 1, 12, 0.8, 0.9)
+        } else {
+          burst(fxRing, e.at, e.kind === 'repel' ? FREE.hit : FREE.marker, 1, 12, 0.7, 0.9)
+          burst(fx, e.at, e.kind === 'repel' ? FREE.hit : FREE.marker, 2, 8, 0.5, 0.7)
+        }
+        break
+      case 'hit':
+        burst(fxRing, e.at, FREE.hit, 1.5, 14, 0.8, 1)
+        burst(fx, e.at, FREE.hit, 3, 12, 0.6, 0.9)
+        break
+      case 'grab':
+        burst(fx, e.at, FREE.marker, 1.2, 4, 0.35, 0.6)
+        break
+      case 'element':
+        burst(fxRing, [0, 0, 0], P.nucleusGlow, 3, 22, 1.2, 0.8)
+        break
+    }
+  })
+
+  // ---- the charge halo around Tardi, and the marker for where Tardi is flying ----
+  const auraG = pointsGeo(2), markG = pointsGeo(1)
+  addPoints(root, auraG, look.pointsMat(0, 0), 8)
+  addPoints(root, markG, look.pointsMat(1, 0), 8)
 
   // ---- motes through the whole volume, and big soft bokeh ----
   addCloud(look, root, {
@@ -186,7 +372,7 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
     n: 9, dir: [0.18, -1, 0.12], color: P.beams.color, length: [45, 70], width: [1.5, 4.5], spread: 13, motes: Math.round(900 * Q), moteColor: P.beams.moteColor,
   })
 
-  // ---- Tardi, shrunk and floating beside a p lobe ----
+  // ---- Tardi, shrunk, flying where the forge sends it ----
   const tardi = createTardi(look)
   const pivot = add(new THREE.Group())
   pivot.scale.setScalar(TARDI_SCALE)
@@ -194,17 +380,28 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
 
   // ---- per frame ----
   const M4 = new THREE.Matrix4(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), Q0 = new THREE.Quaternion()
-  let tm = 0
+  let tm = 0, yaw = Math.PI, walk = 0, first = true
+  const view = { w: 1, h: 1 }
   const tanH = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
-  const setNucleon = (i: number, x: number, y: number, z: number) => nuc.setMatrixAt(i, M4.compose(V3.set(x, y, z), Q0, S3.set(NUCLEON_R, NUCLEON_R, NUCLEON_R)))
+  const setAt = (mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, r: number) => mesh.setMatrixAt(i, M4.compose(V3.set(x, y, z), Q0, S3.set(r, r, r)))
   let objects = 0
   root.traverse((o) => {
     const r = o as THREE.Mesh
     if (r.isMesh || (o as THREE.Points).isPoints) objects++
   })
 
+  const project: Projector = (p) => {
+    V3.set(p[0], p[1], p[2]).applyMatrix4(camera.matrixWorldInverse)
+    const depth = -V3.z
+    if (depth <= 0.1) return null
+    V3.applyMatrix4(camera.projectionMatrix)
+    return [(V3.x * 0.5 + 0.5) * view.w, (-V3.y * 0.5 + 0.5) * view.h, depth]
+  }
+
   function resize(w: number, h: number, dpr: number) {
     const aspect = w / h
+    view.w = w
+    view.h = h
     camera.aspect = aspect
     camera.fov = FOV
     orbit.distance = framingDistance(aspect, FOV)
@@ -213,46 +410,172 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
     U.uScale.value = (h * dpr) / (2 * tanH)
   }
 
+  /** write one halo/core entry, or a dark one when `a` is 0 */
+  const put = (g: THREE.BufferGeometry, i: number, x: number, y: number, z: number, c: number[], size: number, a: number) => {
+    const at = g.attributes
+    at.position.setXYZ(i, x, y, z)
+    at.aCol.setXYZ(i, c[0], c[1], c[2])
+    at.aSize.setX(i, size)
+    at.aA.setX(i, a)
+  }
+  const flush = (g: THREE.BufferGeometry, from: number, n: number) => {
+    const at = g.attributes
+    for (let i = from; i < n; i++) at.aA.setX(i, 0)
+    at.position.needsUpdate = at.aCol.needsUpdate = at.aSize.needsUpdate = at.aA.needsUpdate = true
+  }
+  const tetra = (p: Particle, k: number, out: Vec3) => {
+    // a slowly tumbling alpha: spin about y, then a lean about x
+    const a = tm * 1.1 + p.id, ca = Math.cos(a), sa = Math.sin(a), cx = Math.cos(0.6), sx = Math.sin(0.6)
+    const v = TET[k], x1 = v[0] * ca + v[2] * sa, z1 = -v[0] * sa + v[2] * ca
+    out[0] = x1
+    out[1] = v[1] * cx - z1 * sx
+    out[2] = v[1] * sx + z1 * cx
+  }
+  const T3: Vec3 = [0, 0, 0]
+  const sign = { minus: P.electron, plus: P.proton } as Record<string, number[]>
+
   function update(dt: number) {
     tm += dt * (reduced ? 0.35 : 1)
     U.uTime.value = tm
     const t = tm
+    const tp = forge.tardi
+
+    syncNucleus()
+    syncElectrons()
+
+    // orbitals: dim when empty, fuller with each electron, a flare when one arrives
+    for (const id of ORBITAL_IDS) {
+      const goal = GAIN.count[Math.min(2, forge.electrons[id])] * GAIN.boost[id] + pulse[id] * 1.1
+      pulse[id] = Math.max(0, pulse[id] - dt * 1.4)
+      gain[id] = first ? goal : gain[id] + (goal - gain[id]) * Math.min(1, dt * 6)
+      // the dust and grains get the s boost; the big soft haze sprites would only wash out, so they follow the fill alone
+      const base = gain[id] / GAIN.boost[id]
+      gainMats[id].forEach((m, k) => (m.uniforms.uGain.value = k === 2 ? base * Math.min(1.3, GAIN.boost[id]) : gain[id]))
+    }
+    first = false
 
     // the nucleus: nucleons never sit still
     const breathe = 1 + 0.012 * Math.sin(t * 1.7), j = 0.018
-    for (let i = 0; i < NN; i++) {
-      const p = nucleus.pos[i]
-      setNucleon(i, p[0] * breathe + j * Math.sin(t * 7.1 + i * 1.9), p[1] * breathe + j * Math.sin(t * 6.3 + i * 2.7), p[2] * breathe + j * Math.cos(t * 6.7 + i * 1.3))
-    }
-    nuc.instanceMatrix.needsUpdate = true
-
-    // electrons glide between likely positions and shimmer
-    const ea = eG.attributes, ec = P.electron
-    elec.forEach((e, i) => {
-      e.t += dt / e.d
-      if (e.t >= 1) {
-        e.t = 0
-        e.a = e.b
-        e.b = sampleOrbital(e.id, look)
-        e.d = RR(0.8, 1.7)
-      }
-      const s = sstep(0, 1, e.t), x = e.a[0] + (e.b[0] - e.a[0]) * s, y = e.a[1] + (e.b[1] - e.a[1]) * s, z = e.a[2] + (e.b[2] - e.a[2]) * s
-      const fl = 0.6 + 0.4 * Math.sin(t * 13 + i * 5) * Math.sin(t * 7.3 + i * 2)
-      ea.position.setXYZ(i * 2, x, y, z)
-      ea.aCol.setXYZ(i * 2, ec[0], ec[1], ec[2])
-      ea.aSize.setX(i * 2, 0.55)
-      ea.aA.setX(i * 2, 0.75 + 0.25 * fl)
-      ea.position.setXYZ(i * 2 + 1, x, y, z)
-      ea.aCol.setXYZ(i * 2 + 1, ec[0] * 0.5, ec[1] * 0.5, ec[2] * 0.5)
-      ea.aSize.setX(i * 2 + 1, 2.2)
-      ea.aA.setX(i * 2 + 1, 0.35 * fl)
+    slots.forEach((s, i) => {
+      const k = Math.min(1, dt * 6)
+      s.pos[0] += (s.target[0] - s.pos[0]) * k
+      s.pos[1] += (s.target[1] - s.pos[1]) * k
+      s.pos[2] += (s.target[2] - s.pos[2]) * k
+      s.grow = Math.min(1, s.grow + dt * 3)
+      const g = 1 - (1 - s.grow) * (1 - s.grow)
+      setAt(nuc, i, s.pos[0] * breathe + j * Math.sin(t * 7.1 + i * 1.9), s.pos[1] * breathe + j * Math.sin(t * 6.3 + i * 2.7), s.pos[2] * breathe + j * Math.cos(t * 6.7 + i * 1.3), NUCLEON_R * (0.35 + 0.65 * g))
     })
-    ea.position.needsUpdate = ea.aCol.needsUpdate = ea.aSize.needsUpdate = ea.aA.needsUpdate = true
+    nuc.instanceMatrix.needsUpdate = true
+    {
+      const N = slots.length, hs = 0.5 + 0.5 * Math.sqrt(Math.min(1, N / 12)), ha = haloG.attributes
+      HALO.forEach(([c, size, al, x], i) => {
+        const share = i === 2 ? Math.min(1, (2 * forge.protons) / Math.max(1, N)) : i === 3 ? Math.min(1, (2 * forge.neutrons) / Math.max(1, N)) : 1
+        put(haloG, i, x * hs, 0, 0, c, size * hs, al * share)
+      })
+      ha.position.needsUpdate = ha.aCol.needsUpdate = ha.aSize.needsUpdate = ha.aA.needsUpdate = true
+    }
 
-    // Tardi floats beside the +x lobe, paddling slowly
-    pivot.position.set(TARDI_AT[0] + Math.sin(t * 0.4) * 0.15, TARDI_AT[1] + Math.sin(t * 0.7) * 0.22, TARDI_AT[2] + Math.cos(t * 0.33) * 0.12)
-    pivot.rotation.set(0.15 * Math.sin(t * 0.5), Math.PI - 0.05 + 0.12 * Math.sin(t * 0.27), -0.25 + 0.08 * Math.sin(t * 0.6))
-    tardi.update({ x: 0, y: 0, vx: 0.3, vy: 0, hh: 0.4, face: 1, curl: false, inLiquid: false, walk: t * 0.367, flash: 0 }, dt, t)
+    // placed electrons glide between likely positions and shimmer
+    {
+      const ec = P.electron
+      elec.forEach((e, i) => {
+        e.t += dt / e.d
+        e.age += dt
+        if (e.t >= 1) {
+          e.t = 0
+          e.a = e.b
+          e.b = sampleOrbital(e.id, erng)
+          e.d = erng.RR(0.8, 1.7)
+        }
+        const s = sstep(0, 1, e.t), x = e.a[0] + (e.b[0] - e.a[0]) * s, y = e.a[1] + (e.b[1] - e.a[1]) * s, z = e.a[2] + (e.b[2] - e.a[2]) * s
+        const fl = 0.6 + 0.4 * Math.sin(t * 13 + i * 5) * Math.sin(t * 7.3 + i * 2), born = 1 + 1.6 * Math.max(0, 1 - e.age / 0.7)
+        put(eG, i * 2, x, y, z, ec, 0.75 * (1 + 0.5 * Math.max(0, 1 - e.age / 0.5)), 0.8 + 0.2 * fl)
+        put(eG, i * 2 + 1, x, y, z, [ec[0] * 0.5, ec[1] * 0.5, ec[2] * 0.5], 2.6 * born, 0.4 * fl)
+      })
+      flush(eG, elec.length * 2, ECAP * 2)
+    }
+
+    // free particles
+    {
+      let fi = 0, pi = 0, ti = 0, qi = 0
+      const setting = tp.setting, aura = sign[setting] ?? P.electron
+      for (const p of forge.particles) {
+        if (pi >= FCAP) break
+        const carried = p.state === 'carried', r = Math.hypot(p.pos[0], p.pos[1], p.pos[2])
+        const vis = sstep(FORGE.OUT_R, FORGE.OUT_R - 3.5, r) * (p.state === 'lost' ? 1 : sstep(0, 1, p.age))
+        const bob = carried ? 1.5 + 0.08 * Math.sin(t * 3 + p.id) : 0
+        const x = p.pos[0], y = p.pos[1] + bob, z = p.pos[2]
+        const lift = p.pulled ? 1.7 : 1
+        if (p.kind === 'p' || p.kind === 'n') {
+          setAt(free, fi, x, y, z, FREE_R * vis)
+          freeK.setX(fi, p.kind === 'n' ? 1 : 0)
+          fi++
+          put(haloF, pi, x, y, z, p.kind === 'n' ? P.neutron : P.proton, 3.8 * vis, 0.4 * vis * lift)
+          put(coreF, pi, x, y, z, P.motes, 0.01, 0)
+        } else if (p.kind === 'a') {
+          for (let k = 0; k < 4; k++) {
+            tetra(p, k, T3)
+            setAt(free, fi, x + T3[0], y + T3[1], z + T3[2], ALPHA_R * vis)
+            freeK.setX(fi, k % 2)
+            fi++
+          }
+          put(haloF, pi, x, y, z, FREE.alpha, 6 * vis, 0.5 * vis * lift)
+          put(coreF, pi, x, y, z, P.motes, 0.01, 0)
+          // a streak behind a drifting alpha, so a stray one shows which way it is going
+          if (p.state === 'drift' && !p.pulled) {
+            const sp = Math.hypot(p.vel[0], p.vel[1], p.vel[2]) || 1
+            for (let k = 1; k <= 4 && ti < FCAP * 4; k++, ti++) put(trailF, ti, x - (p.vel[0] / sp) * k * 0.7, y - (p.vel[1] / sp) * k * 0.7, z - (p.vel[2] / sp) * k * 0.7, FREE.alpha, (1.9 - k * 0.3) * vis, (0.5 - k * 0.1) * vis)
+          }
+        } else {
+          put(haloF, pi, x, y, z, P.electron, 3 * vis, 0.45 * vis * lift)
+          put(coreF, pi, x, y, z, P.electron, 0.8 * vis, 0.95 * vis)
+        }
+        pi++
+        // dots stream along the pull, toward Tardi
+        if (p.pulled && p.state === 'drift') {
+          for (let j = 0; j < 7 && qi < 64; j++, qi++) {
+            const u = (j / 7 + t * 1.4) % 1
+            put(pullF, qi, p.pos[0] + (tp.pos[0] - p.pos[0]) * u, p.pos[1] + (tp.pos[1] - p.pos[1]) * u, p.pos[2] + (tp.pos[2] - p.pos[2]) * u, aura, 0.5, 0.55 * Math.sin(u * Math.PI))
+          }
+        }
+      }
+      free.count = fi
+      free.instanceMatrix.needsUpdate = true
+      freeK.needsUpdate = true
+      flush(haloF, pi, FCAP)
+      flush(coreF, pi, FCAP)
+      flush(trailF, ti, FCAP * 4)
+      flush(pullF, qi, 64)
+    }
+
+    // Tardi: where the forge puts it, facing the way it moves (or toward the nucleus at rest)
+    {
+      const vx = tp.vel[0] + tp.kick[0] * 0.3, vy = tp.vel[1] + tp.kick[1] * 0.3, vz = tp.vel[2] + tp.kick[2] * 0.3
+      const speed = Math.hypot(vx, vy, vz), flat = Math.hypot(vx, vz), curled = tp.setting === 'tun'
+      const goal = flat > 0.5 ? Math.atan2(-vz, vx) : Math.atan2(tp.pos[2], -tp.pos[0])
+      let d = goal - yaw
+      d -= Math.PI * 2 * Math.round(d / (Math.PI * 2))
+      yaw += d * Math.min(1, dt * 6)
+      walk += dt * (0.367 + speed * 0.1)
+      pivot.position.set(tp.pos[0], tp.pos[1] + Math.sin(t * 0.7) * (curled ? 0.04 : 0.16), tp.pos[2])
+      pivot.rotation.set(0.1 * Math.sin(t * 0.5), yaw, -THREE.MathUtils.clamp(vy * 0.04, -0.3, 0.3) + 0.07 * Math.sin(t * 0.6))
+      tardi.update({ x: 0, y: 0, vx: curled ? 0 : speed, vy: 0, hh: 0.4, face: 1, curl: curled, inLiquid: false, walk, flash: tp.flash }, dt, t)
+      // the charge halo: gold for –, blue for +, a faint warm glow otherwise
+      const on = setting2(tp.setting), pul = 1 + 0.12 * Math.sin(t * 5)
+      put(auraG, 0, tp.pos[0], tp.pos[1], tp.pos[2], on ?? P.electron, (on ? 7 : 4) * pul, on ? 0.34 : 0.07)
+      put(auraG, 1, tp.pos[0], tp.pos[1], tp.pos[2], on ?? P.electron, (on ? 3.2 : 2) * pul, on ? 0.5 : 0.1)
+      const aa = auraG.attributes
+      aa.position.needsUpdate = aa.aCol.needsUpdate = aa.aSize.needsUpdate = aa.aA.needsUpdate = true
+      // where Tardi is headed, when it is going to a place
+      const f = tp.fly
+      if (f && f.target.type !== 'particle') put(markG, 0, f.pos[0], f.pos[1], f.pos[2], FREE.marker, 1.5 + 0.3 * Math.sin(t * 7), 0.8)
+      else put(markG, 0, 0, 0, 0, FREE.marker, 1, 0)
+      const ma = markG.attributes
+      ma.position.needsUpdate = ma.aCol.needsUpdate = ma.aSize.needsUpdate = ma.aA.needsUpdate = true
+    }
+
+    writeFx(fxG, fx, dt)
+    writeFx(fxRingG, fxRing, dt)
 
     // the far layer drifts on its own, so the background has motion even when the orbit stops
     far.rotation.y = t * 0.006
@@ -263,6 +586,7 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
     tardi.setView(camera)
     nucMat.uniforms.uL.value.copy(nucLight).transformDirection(camera.matrixWorldInverse)
   }
+  const setting2 = (s: string) => (s === 'minus' ? P.electron : s === 'plus' ? P.proton : null)
 
   return {
     root,
@@ -271,8 +595,10 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
       return tm
     },
     resize,
+    project,
     update,
     orbitals,
     objects,
+    dispose: offEvents,
   }
 }
