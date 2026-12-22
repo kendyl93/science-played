@@ -29,9 +29,8 @@ export const CHAPTERS: readonly ChapterInfo[] = [
     title: 'Matter',
     color: '#2fb8a6', // teal
     missions: [
-      { id: 'matter-1', number: 1, title: "Tardi's crossing", built: true },
-      // working title: atoms and the subatomic world; the real name comes from its own grilling thread
-      { id: 'matter-2', number: 2, title: 'Atoms and the subatomic world', built: false },
+      { id: 'matter-1', number: 1, title: 'Into the states of matter', built: true },
+      { id: 'matter-2', number: 2, title: 'Into the atom', built: false },
     ],
   },
   { id: 'energy', title: 'Energy and Forces', color: '#e0524a', missions: [] }, // red

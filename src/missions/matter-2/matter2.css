@@ -1,0 +1,21 @@
+/* Matter 2, Into the atom: the amber cathedral. Scoped under .m2 so it never touches other screens. */
+.m2{color-scheme:dark;--card:rgba(24,12,4,.58);--ink:#fdeed8;--muted:rgba(240,214,176,.72);--line:rgba(255,190,110,.2);--focus:#ffd9a0;
+ position:fixed;inset:0;margin:0;overflow:hidden;background:#140a03;font:15px/1.45 "Sora",system-ui,-apple-system,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none}
+.m2 *{box-sizing:border-box;min-width:0}
+.m2 .loading{position:fixed;inset:0;display:grid;place-items:center;color:rgba(255,226,186,.8);font:500 17px "Sora",sans-serif;pointer-events:none}
+.m2 .hud{position:fixed;inset:0;pointer-events:none;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.m2 .card{pointer-events:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.m2 .mission{max-width:360px}
+.m2 .tag{font-size:12.5px;color:var(--muted);margin:0}
+.m2 h1{font:600 26px/1.1 "Sora",system-ui,sans-serif;margin:2px 0 4px;letter-spacing:-.01em}
+.m2 .mission p{margin:0 0 8px;font-size:14px;color:rgba(253,238,216,.9)}
+.m2 .row{display:flex;flex-wrap:wrap;gap:6px}
+.m2 button{min-height:44px;border:1px solid rgba(255,190,110,.3);border-radius:12px;padding:0 14px;font:600 14px "Sora",sans-serif;background:rgba(255,170,80,.16);color:var(--ink);cursor:pointer}
+.m2 button:hover{background:rgba(255,170,80,.28)}
+.m2 button.alt{background:rgba(255,255,255,.06);border-color:rgba(255,190,110,.18)}
+.m2 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:700px){
+ .m2 h1{font-size:20px}
+ .m2 .mission p,.m2 .tag{display:none}
+ .m2 .card{padding:9px 11px}
+}

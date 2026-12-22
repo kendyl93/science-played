@@ -48,7 +48,7 @@ const KEY_MAP: Record<string, 'left' | 'right' | 'up' | 'down' | 'use'> = {
 export const keyFor = (key: string) => KEY_MAP[key]
 
 /**
- * Matter 1, Tardi's crossing, as one object: the sim, the state-change moments, sound and toasts.
+ * Matter 1, Into the states of matter, as one object: the sim, the state-change moments, sound and toasts.
  * It runs from the render loop (`update`, then the scene draws, then `afterDraw`), so React never sees a
  * frame. Overlays read the few stores below and register `onFrame` callbacks for per-frame drawing.
  */

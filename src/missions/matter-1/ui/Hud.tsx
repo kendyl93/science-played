@@ -17,7 +17,7 @@ const MissionCard = memo(function MissionCard({ game }: Props) {
   return (
     <section className="card mission">
       <p className="tag">Science, Played · Matter · Mission 1</p>
-      <h1>Tardi's crossing</h1>
+      <h1>Into the states of matter</h1>
       <p>Get Tardi the tardigrade to the exit door, top right. A crystal wall of frozen argon is in the way.</p>
       <div className="row">
         <button className="alt" onClick={() => game.hint()}>Hint</button>

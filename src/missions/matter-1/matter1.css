@@ -1,4 +1,4 @@
-/* Matter 1, Tardi's crossing. Ported from lab/matter-1-vanilla.html: same rules, scoped under .m1 so they never touch other screens. */
+/* Matter 1, Into the states of matter. Ported from lab/matter-1-vanilla.html: same rules, scoped under .m1 so they never touch other screens. */
 .m1{color-scheme:dark;--card:rgba(4,18,28,.64);--ink:#e6f3fb;--muted:rgba(200,228,240,.7);--line:rgba(160,220,255,.15);--solid:#4ef08a;--liquid:#ffd23a;--gas:#ff4a4a;--plasma:#ff5ac8;--bec:#9fe8ff;--dark:#04121c}
 .m1 *{box-sizing:border-box;min-width:0}
 .m1{position:fixed;inset:0;margin:0;overflow:hidden;background:#020a12;font:15px/1.45 "Sora",system-ui,-apple-system,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none}
@@ -45,13 +45,6 @@
 .m1 button:hover{background:rgba(127,230,255,.28)}
 .m1 button.alt{background:rgba(255,255,255,.06);border-color:rgba(160,220,255,.16)}
 .m1 :focus-visible{outline:2px solid var(--bec);outline-offset:2px}
-.m1 dialog{max-width:580px;border:1px solid var(--line);border-radius:18px;padding:22px 24px;background:#061520;color:var(--ink);box-shadow:0 0 60px rgba(40,170,210,.18)}
-.m1 dialog::backdrop{background:rgba(0,4,8,.66)}
-.m1 dialog h2{font:600 28px/1.1 "Sora",system-ui,sans-serif;margin:0 0 10px}
-.m1 dialog h3{margin:14px 0 4px;font-size:15px;color:#9fe8ff}
-.m1 dialog ul{margin:0;padding-left:20px}
-.m1 dialog li{margin:4px 0;font-size:14.5px}
-.m1 .bigstars{font-size:44px;color:var(--liquid);letter-spacing:4px;text-shadow:0 0 18px rgba(255,210,58,.6)}
 /* thermometer: log scale 20 K → 40,000 K, book state colours, threshold marks */
 .m1 .therm{margin-top:8px;text-align:left}
 .m1 .tbar{position:relative;height:8px;border-radius:9px;background:var(--tgrad,#333);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}

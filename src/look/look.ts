@@ -47,8 +47,12 @@ export class Look implements Rng {
     return createRockMat(this.u, opts)
   }
 
-  /** Additive point sprites. shape: 0 halo, 1 bokeh disc, 2 hot core. mode: 0 static, 1 rising dust, 2 drifting bokeh. */
-  pointsMat(shape: 0 | 1 | 2, mode: 0 | 1 | 2 = 0) {
+  /**
+   * Additive point sprites. shape: 0 halo, 1 bokeh disc, 2 hot core, 3 soft grain.
+   * mode: 0 static, 1 rising dust, 2 drifting bokeh, 3 shimmering orbital dust, 4 motes in a wide volume, 5 distant drifting layer.
+   * Modes 3 to 5 keep every point at least a pixel and a half wide.
+   */
+  pointsMat(shape: 0 | 1 | 2 | 3, mode: 0 | 1 | 2 | 3 | 4 | 5 = 0) {
     return pointsMat(this.u, shape, mode)
   }
 

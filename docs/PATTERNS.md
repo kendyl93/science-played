@@ -18,23 +18,28 @@ The same loop runs for every chapter. Nothing reloads the page: it is one React 
 2. **Data.** Add or update its entry in `src/data/chapters.ts`: id `<chapter>-<n>`, route `#/<chapter>/<n>`. Keep `built: false` until it is playable, then flip it. The map, the planet view and the save all follow that flag.
 3. **Code** in `src/missions/<chapter>-<n>/`, shaped like `matter-1`:
    - `sim/`: the rules and state as plain TypeScript, driven from `useFrame`, never from React state. This is what unit tests and scripted checks drive.
-   - `scene.ts` and `Stage.tsx`: the scene, built from `src/look/` with the mission's own theme.
-   - `ui/`: React overlays only (HUD, state-change card, labels, win card).
+   - `scene.ts` and `Stage.tsx`: the scene, built from `src/look/` with the mission's own theme. The scene drives the camera. A mission whose camera orbits (Matter 2) keeps it in a plain-TypeScript `orbit.ts` that the stage feeds pointer drags to.
+   - `ui/`: React overlays only (HUD, state-change card, labels). The win card is shared: see below.
    - `game.ts`: ties them together; exposes `result` (stars, hits, seconds) and `reward`, and calls `save.recordFinish(id, stars)` on the win.
-   - `?debug` on the URL exposes the game as `window.__<short id>` (Matter 1 uses `window.__m1`).
+   - `?debug` on the URL exposes the game as `window.__<short id>` (`window.__m1`, `window.__m2`). Matter 2's also carries `stats` (pixel ratio, draw calls, shader errors).
 4. **Rules every mission keeps:**
    - Stars by hits: ★★★ for 0–2 hits, ★★ for up to 10, ★ for finishing. Knockback, never game over.
    - State-change moments: the game slows and shows a card with the real number, a before → after model and one sentence on why. A repeat shows only a chip.
    - Controls that would fight each other (heat and cool) lock each other out, visibly.
    - Keyboard on desktop and touch pads at phone width.
-5. **Wire it** into the mission route and the win card. Close the gaps below the first time.
+5. **Wire it** in two places (below): one line in the registry, and the shared win card.
 
-### Gaps to close with mission 2
+### The mission registry
 
-Matter 1 was the only mission, so three things are hard-coded:
-- `src/screens/MissionScreen.tsx` picks the mission with `if (chapter === 'matter' && mission === '1')`. Replace it with a registry (`src/missions/index.ts`, mission id → lazy-loaded component).
-- `src/missions/matter-1/ui/WinDialog.tsx` hard-codes "Tardi made it!" and `navigate('/matter')`. Lift it into a shared win card that takes the hero's name and the chapter.
-- `audio.ts`, `toasts.ts`, `bubble.ts`, `labels.ts` and `ui/MomentCard.tsx` in `matter-1` are generic. Move each to shared code when mission 2 needs it, not before.
+`src/missions/index.ts` maps a mission id (`matter-2`) to the code that loads its screen. `MissionScreen` looks the mission up from the route and renders it inside `Suspense`; each mission is its own chunk, fetched the first time it opens. The planet view preloads the built missions, so Play does not wait on the network. A mission that is in `chapters.ts` but not `built` can still be in the registry: the route works when typed in, which is how Matter 2 was built in the open. `src/missions/index.test.ts` checks that every built mission has an entry and every entry is a real mission.
+
+### The win card
+
+`src/components/WinCard.tsx` is the card every mission shows: `<WinCard hero="Tardi" chapter="matter" stars={…} message="…" reward={() => game.reward} onPlayAgain={…} />`. `stars` is `null` while playing (the card is closed) and 1 to 3 on the win. The mission writes `message` (its score, its time, what the third star needs). "Back to map" queues the reward and goes to `#/<chapter>`. Its look is custom properties in `src/components/wincard.css` (`--wc-bg`, `--wc-ink`, `--wc-star`, and so on); the defaults are Matter 1's, so a mission with another palette sets them on its root. Matter 1's `ui/WinDialog.tsx` is a thin wrapper.
+
+### Still to share
+
+`audio.ts`, `toasts.ts`, `bubble.ts`, `labels.ts` and `ui/MomentCard.tsx` in `matter-1` are generic. Move each to shared code when a second mission needs it (Matter 2's forge, session 2, is likely to want the toasts, the sound and the moment card), not before.
 
 ## Adding a chapter
 
@@ -44,20 +49,23 @@ Matter 1 was the only mission, so three things are hard-coded:
 
 ## Look and performance
 
-- **Shared look:** `src/look/` (post chain, atmosphere, rocks, terrain, motes, light shafts, trails, lightning, Tardi). Builders draw from one seeded random source (`Look`, seed 7), so their call order is part of the scene: reorder them and the scenery moves.
-- **Theme per mission:** the palette, setting and mood change; the rendering approach (real 3D terrain, depth layers, motes, light effects, fog, bloom, vignette, grain) stays.
-- **Budgets:** pixel ratio capped at 1.5 on phones and 2 elsewhere; bloom at half resolution on phones; about 20 draw calls on the map.
+- **Shared look:** `src/look/` (post chain, atmosphere, rocks, terrain, motes, light shafts, trails, lightning, Tardi). Builders draw from one seeded random source (`Look`, seed 7), so their call order is part of the scene: reorder them and the scenery moves. A thing that must not move with the device (Matter 2's nucleus) takes its own `makeRng`.
+- **For an orbiting view** (Matter 2): `addSkyDome` (a sky fixed in the world, so the haze turns with the camera), `addBeams` (light ribbons that face the camera, so they read from every angle), `addCloud` (a point cloud from a sampler: dust, haze, motes, distant atoms) and point modes 3 to 5 (shimmering dust, motes in a wide volume, a distant layer). Matter 1 and the map use the side-view versions (`addAtmosphere`, `addLightShafts`, `addDust`).
+- **Post chain:** `createPost` takes `grade`, `vignette`, `grain` and `bloom` options; leave them out for Matter 1's cool teal.
+- **Theme per mission:** the palette, setting and mood change; the rendering approach (real 3D terrain or dust, depth layers, motes, light effects, fog, bloom, vignette, grain) stays.
+- **Budgets:** pixel ratio capped at 1.5 on phones and 2 elsewhere (the `dpr` prop of the `Canvas`); bloom at half resolution on phones; about 20 draw calls on the map. Matter 2 draws about 60 things, and a phone gets 45% of the dust, each speck a little bigger and brighter. (Matter 1's and the map's `Canvas` still use `dpr={[1, 2]}` on phones; cap them when next touched.)
 - **GLSL gotchas:**
   - `pow(negative, y)` is NaN, and bloom spreads one NaN pixel over the whole screen (black canvas). Clamp every base: `pow(max(x, 0.), y)`.
-  - Several shaders use reversed `smoothstep` edges (edge0 > edge1). The GLSL spec leaves that undefined; desktop GPUs handle it, iPhone GPUs are unverified.
+  - Several shaders use reversed `smoothstep` edges (edge0 > edge1). The GLSL spec leaves that undefined; desktop GPUs handle it, iPhone GPUs are unverified. New code writes `1. - smoothstep(lo, hi, x)` instead. (`createPost`'s vignette still uses the reversed form.)
+  - `src/look/pow.test.ts` fails if a new shader file has a `pow` base without `max(x, 0.)`. Add a new shader file to its list.
 - **three.js upgrades** change `UnrealBloomPass`. After a bump, re-match bloom by eye against `refs/`: 0.170 → 0.187 needed strength 0.75 → 0.55.
 
 ## Verifying
 
 1. **Unit tests** for plain-TypeScript logic: controllers run against a fake world (`WorldPort` in `src/planet/controller.ts`), and framing is tested across window sizes (`src/map/layout.test.ts`, `src/planet/frame.test.ts`). `npm test`; the deploy runs it before every build.
-2. **Screenshots** at 1440×900 and 390×844 into `refs/<area>/` (`refs/port/`, `refs/map/`, `refs/planet/`).
+2. **Screenshots** at 1440×900 and 390×844 into `refs/<area>/` (`refs/port/`, `refs/map/`, `refs/planet/`, `refs/matter-2/`). To test a phone for real, emulate it (390×844, device pixel ratio 3, touch) rather than only resizing the window: that is how the pixel-ratio cap shows up.
 3. **Ports and regressions:** seeded randomness and a fixed virtual clock, the same key script in both builds, side-by-side images.
-4. **Live check:** after the push, wait for the "Deploy to GitHub Pages" run, then load the site with a cache-busting query (`?v=<sha>`), because browsers keep the old `index.html`. Scripted checks use the `?debug` hooks (`window.__m1`, `window.__map`, `window.__planet`). Say plainly when a check was scripted rather than played by hand.
+4. **Live check:** after the push, wait for the "Deploy to GitHub Pages" run, then load the site with a cache-busting query (`?v=<sha>`), because browsers keep the old `index.html`. Scripted checks use the `?debug` hooks (`window.__m1`, `window.__m2`, `window.__map`, `window.__planet`). Say plainly when a check was scripted rather than played by hand.
 5. **Still owed:** a real iPhone or iOS Simulator run. iOS audio needs a first tap.
 
 ## Repo conventions

@@ -8,7 +8,7 @@ import { MomentCard } from './ui/MomentCard'
 import { WinDialog } from './ui/WinDialog'
 
 /**
- * Matter, mission 1: Tardi's crossing. The simulation is plain TypeScript (`sim/`, `game.ts`) driven from the
+ * Matter, mission 1: Into the states of matter. The simulation is plain TypeScript (`sim/`, `game.ts`) driven from the
  * render loop; this component wires the 3D stage and the React overlays to it.
  */
 export function Matter1() {
@@ -23,7 +23,7 @@ export function Matter1() {
 
   useEffect(() => {
     const title = document.title
-    document.title = "Tardi's crossing"
+    document.title = 'Into the states of matter'
     return () => void (document.title = title)
   }, [])
 

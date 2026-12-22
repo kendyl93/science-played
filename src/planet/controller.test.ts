@@ -44,7 +44,7 @@ describe('planet controller', () => {
     const c = new PlanetController(matter, world, createSave(null), null)
     c.select('matter-2')
     run(c, 1)
-    expect(c.ui.get().toast?.text).toContain("Tardi's crossing")
+    expect(c.ui.get().toast?.text).toContain('Into the states of matter')
     expect(c.ui.get().selected).toBe('matter-1')
     expect(calls.hero.v).toBe(0)
   })

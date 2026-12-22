@@ -1,0 +1,14 @@
+/* The shared win card (components/WinCard.tsx). The look is set by custom properties, so a mission can retheme it by
+   setting them on an ancestor; the defaults are Matter 1's deep teal. */
+.wincard{--wc-bg:#061520;--wc-ink:#e6f3fb;--wc-line:rgba(160,220,255,.15);--wc-glow:rgba(40,170,210,.18);--wc-backdrop:rgba(0,4,8,.66);--wc-star:#ffd23a;--wc-star-glow:rgba(255,210,58,.6);
+ --wc-btn:rgba(127,230,255,.18);--wc-btn-hover:rgba(127,230,255,.28);--wc-btn-line:rgba(160,220,255,.28);--wc-focus:#9fe8ff;
+ color-scheme:dark;max-width:580px;border:1px solid var(--wc-line);border-radius:18px;padding:22px 24px;background:var(--wc-bg);color:var(--wc-ink);
+ box-shadow:0 0 60px var(--wc-glow);font:15px/1.45 "Sora",system-ui,-apple-system,sans-serif}
+.wincard::backdrop{background:var(--wc-backdrop)}
+.wincard *{box-sizing:border-box;min-width:0}
+.wincard h2{font:600 28px/1.1 "Sora",system-ui,sans-serif;margin:0 0 10px}
+.wincard .bigstars{font-size:44px;color:var(--wc-star);letter-spacing:4px;text-shadow:0 0 18px var(--wc-star-glow)}
+.wincard .row{display:flex;flex-wrap:wrap;gap:6px}
+.wincard button{min-height:44px;border:1px solid var(--wc-btn-line);border-radius:12px;padding:0 14px;font:600 14px "Sora",sans-serif;background:var(--wc-btn);color:var(--wc-ink);cursor:pointer}
+.wincard button:hover{background:var(--wc-btn-hover)}
+.wincard :focus-visible{outline:2px solid var(--wc-focus);outline-offset:2px}

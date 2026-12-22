@@ -34,14 +34,14 @@ Working name: **Science, Played** (repo github.com/kendyl93/science-played, publ
   - The chapter's hero walks along the path to the mission you pick (Tardi on Matter).
   - The win card has "Back to map". The planet view then plays the stars landing and the next mission unlocking.
 - **Unlocks and saving:** finishing a mission with any number of stars unlocks the next one in its chapter. The first mission of each chapter is open. Best stars per mission are saved in localStorage, and a reset button sits on the map.
-- **Mission names:** "Into the …", tied to the chapter. Matter 1 is renamed from "Tardi's crossing" to **Into the states of matter** (the rename lands in Matter 2's first build session: `src/data/chapters.ts`, the HUD, `document.title`, `src/planet/controller.test.ts`, README). Matter 2 is **Into the atom**.
+- **Mission names:** "Into the …", tied to the chapter. Matter 1 is **Into the states of matter** (renamed from "Tardi's crossing" on 2026-12-22). Matter 2 is **Into the atom**.
 - **Matter's atom arc (2026-12-21):** the book's pp. 24–33 become three missions. Matter 2 *Into the atom* (pp. 24–25) is designed below. Quarks and the four forces (pp. 26–27), waves and particles and the quantum world (pp. 28–31) and the particle accelerator (pp. 32–33) go to Matter 3 and 4, each grilled in its own thread, along with what to cut from those pages.
 - **Mission rule:** the hero has abilities that help it pass. Misusing them, or misreading the science, gets it hurt. Every mission is a puzzle that needs thinking, and fun comes first.
 - **Scoring:** no game over. Knockback only, and stars by hits: ★★★ for 0–2 hits, ★★ for up to 10, ★ for finishing. Matter 2 counts **slips** (bounces + hits) against the same thresholds, because its hits are rare.
 - **Matter 1 puzzle (Into the states of matter):** melt the crystal wall → freeze the pool flat into a floor → boil it and ride the convection column as a tun → heat to plasma, which conducts electricity and opens the exit door → dodge the shocks or cool it down.
 
 
-## Matter 2: Into the atom (grilled 2026-12-21, not built yet)
+## Matter 2: Into the atom (grilled 2026-12-21; session 1 built 2026-12-22, `built: false` until session 3)
 - **Lessons:** Inside an atom (p. 24–25): protons, neutrons and electrons; the atom is 99% empty space; orbitals are regions where an electron is likely to be (s spheres, p dumbbells, 2 electrons each, filled from the nucleus out); the atomic number (protons) decides the element; atom sizes in picometres. The strong force gets one line ("it grips the nucleus"); no quarks.
 - **Hero:** Tardi, shrunk. The shrink is the one fictional step; a scale bar shows the real sizes.
 - **Zoom intro:** Tardi sits in a moss water drop. The player pinches or scrolls to zoom: drop (1 mm) → H₂O molecule (0.3 nm) → hydrogen atom (0.1 nm), a small card with the real size at each stop. Tardi lands in the electron cloud and drifts down through fog that thins to nothing (99% empty), then sees the tiny nucleus far away. Full on the first run; after that a 3 s version skippable with a tap; Restart skips it.
@@ -63,7 +63,7 @@ Working name: **Science, Played** (repo github.com/kendyl93/science-played, publ
 - **Moment cards** on every element change (H → He → Be → C → O → Ne): the real atomic number and mass number ("C · 6 protons · mass 12"), the real atom size in picometres, a before → after nucleus, and one sentence ("6 protons make it carbon, whatever else changes"). Neon gets a final card: "full orbitals = stable", glowing its real colour.
 - **Look (picked 2026-12-21: mockup C's dust with B's colours):** orbitals as probability dust (speckled clouds dense in the middle, thin at the edges), coloured per orbital: gold s, blue and violet p. Dark warm amber and copper haze, light falling through like a cathedral, lots of empty void, nucleus with blue protons (a "+" on each) and red neutrons, faint distant atoms behind. Mockups: `lab/atom-look-a.html` (probability nebula), `lab/atom-look-b.html` (glass lobes, source of the colours), `lab/atom-look-c.html` (amber cathedral, source of the dust and the setting).
 - **Build plan (2026-12-22):** one thread per session, run one after another on `main` (see [docs/WORKFLOW.md](docs/WORKFLOW.md)). Each ends playable, tested and pushed.
-  1. **Groundwork and the atom scene** (visual): rename Matter 1 to Into the states of matter; close the gaps in [docs/PATTERNS.md](docs/PATTERNS.md) (mission registry, shared win card); `#/matter/2` shows the atom in the picked look with the 3/4 orbit camera, drag to orbit, Tardi floating. `matter-2` stays `built: false`.
+  1. **Done 2026-12-22. Groundwork and the atom scene** (visual): rename Matter 1 to Into the states of matter; close the gaps in [docs/PATTERNS.md](docs/PATTERNS.md) (mission registry, shared win card); `#/matter/2` shows the atom in the picked look with the 3/4 orbit camera, drag to orbit, Tardi floating. `matter-2` stays `built: false`.
   2. **The forge** (rules and play): `sim/` with unit tests (charge flip and lockout, tap to fly, carry and release, tun, nucleus and orbital rules, bounces, hits, slips, element changes, alpha particles from helium on, neon win), HUD, keyboard and touch. Playable from hydrogen without the intro.
   3. **Intro, moments and finale** (visual): the zoom intro and its replay rules, the element moment cards and the bounce cards, the neon glow opening the exit, the win card, the save and the reward; flip `built: true`.
   4. **Review:** the user plays the live site; polish notes go into one thread.
@@ -71,7 +71,11 @@ Working name: **Science, Played** (repo github.com/kendyl93/science-played, publ
 ## Builds
 How the pieces are built, and how to add more, is in [docs/PATTERNS.md](docs/PATTERNS.md). Detail per step is in the git log.
 - **The app** (Vite + React + TypeScript + React Three Fiber): live at https://kendyl93.github.io/science-played/.
-  - `src/missions/matter-1/`: Matter mission 1 (being renamed from Tardi's crossing to Into the states of matter), at `#/matter/1`.
+  - `src/missions/matter-1/`: Matter mission 1, Into the states of matter, at `#/matter/1`.
+  - `src/missions/index.ts`: the mission registry (mission id → lazy-loaded screen). `MissionScreen` reads it, so a new mission is one line there.
+  - `src/components/WinCard.tsx`: the shared win card (hero's name, chapter, stars, a line from the mission). Matter 1 uses it.
+  - `src/missions/matter-2/`: Matter mission 2, Into the atom, at `#/matter/2` (typed in; `built: false`, so the planet view still says "coming soon"). Session 1 shows the carbon atom in the picked look (orbital dust, nucleus, electrons, amber haze and beams, distant atoms, Tardi) with a 3/4 camera that turns slowly and orbits on drag (`orbit.ts`). `?debug` exposes `window.__m2`.
+  - `src/look/` gained `addCloud` (a point cloud from a sampler), `addBeams` (camera-facing light beams), `addSkyDome` (a world-fixed sky), point modes 3 to 5, and `createPost` options for grade, vignette, grain and bloom.
   - `src/map/`: the universe map at `#/`.
   - `src/planet/`: the planet view at `#/matter`.
   - `src/look/`: the shared look.
@@ -85,7 +89,7 @@ How the pieces are built, and how to add more, is in [docs/PATTERNS.md](docs/PAT
 - `lab/matter-1-vanilla.html`: the original plain Three.js Matter 1 (artifact https://claude.ai/artifact/HeJfY7f2QYus1M8q8MK7yU), kept frozen as the reference the port was checked against.
 - `lab/look-glow.html`: the approved look test (artifact https://claude.ai/artifact/CaZKqntNGNqNbrCpAVjWi6).
 - `lab/argon-sandbox.html`: heat a box of argon (the first engine and visual test).
-- `refs/port/`, `refs/map/`, `refs/planet/`: screenshots at desktop and phone width.
+- `refs/port/`, `refs/map/`, `refs/planet/`, `refs/matter-2/`: screenshots at desktop and phone width.
 
 ## Menu build plan: done 2026-12-21
 The 5 sessions were: scaffold and deploy, port Matter 1 1:1, saving, the universe map, and the planet view. Still open:
@@ -99,7 +103,7 @@ The 5 sessions were: scaffold and deploy, port Matter 1 1:1, saving, the univers
    - About 2 s pass between the last star landing and the lock breaking.
 
 ## Next
-Matter 2, Into the atom (designed above): split it into build sessions, then build it following [docs/PATTERNS.md](docs/PATTERNS.md), closing the gaps listed there. The user starts the build on 2026-12-22.
+Matter 2, Into the atom, session 2: the forge (rules, HUD, keyboard and touch), then session 3 (see the build plan above). Follow [docs/PATTERNS.md](docs/PATTERNS.md).
 
 ## Later
 Sound polish, the other 4 heroes, the next chapters.

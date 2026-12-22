@@ -4,6 +4,7 @@ import { CHAPTERS, missionPath, type ChapterInfo } from '../data/chapters'
 import { save, useSave } from '../lib/save'
 import { useStore } from '../lib/store'
 import { veil } from '../lib/veil'
+import { preloadMission } from '../missions'
 import { PlanetController, type UiState } from '../planet/controller'
 import { Lock } from '../planet/Lock'
 import { PlanetStage, type PlanetStageApi } from '../planet/PlanetStage'
@@ -55,6 +56,8 @@ function PlanetView({ chapter }: { chapter: ChapterInfo }) {
     veil.set(1, { tone: fromMap ? 'haze' : 'dark' })
   }, [fromMap])
   useEffect(() => void reward.take(), [])
+  // fetch the built missions' code now, so Play does not wait on the network
+  useEffect(() => chapter.missions.forEach((m) => m.built && preloadMission(m.id)), [chapter])
   useEffect(() => () => sfx.dispose(), [sfx])
   useEffect(() => {
     const title = document.title

@@ -33,7 +33,7 @@ interface LeverView {
 }
 
 /**
- * Builds the drawn world of Tardi's crossing from the shared look and the mission's layout, and
+ * Builds the drawn world of Into the states of matter from the shared look and the mission's layout, and
  * redraws it from the sim every frame. The camera is driven here too: a side view with a slow sway.
  */
 export function createMatter1World(opts: { small: boolean; reduced: boolean }, camera: THREE.PerspectiveCamera, sim: Sim): Matter1World {
