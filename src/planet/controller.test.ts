@@ -5,6 +5,9 @@ import { PlanetController, type Sfx, type WorldPort } from './controller'
 import type { StopState } from './pads'
 import { buildPath } from './path'
 import { rewardFor } from './reward'
+import { createPlanetSfx } from './sfx'
+import { SoundKit, type KitEnv } from '../lib/audio'
+import { STEP_LEN } from './controller'
 
 const matter = CHAPTERS.find((c) => c.id === 'matter')!
 
@@ -179,5 +182,61 @@ describe('planet controller: the reward', () => {
     expect(c.ui.get().stops.map((s) => s.kind)).toEqual(['stars', 'play'])
     run(c, 3)
     expect(calls.bursts).toEqual([])
+  })
+})
+
+describe('planet controller: the sounds of the walk and the taps', () => {
+  const kit = () => {
+    let t = 0
+    const env: KitEnv = { createContext: () => null, createAudio: () => null, fetchBytes: () => Promise.reject(new Error('x')), storage: null, now: () => (t += 100) }
+    return new SoundKit(env)
+  }
+
+  it('the hero\'s walk makes a footfall for each stretch of path, in turn, and none while standing', () => {
+    const save = createSave(null)
+    save.recordFinish('matter-1', 2)
+    save.setLastPlayed('matter-1')
+    const { world, path } = fakeWorld()
+    const k = kit()
+    const c = new PlanetController(matter, world, save, null, createPlanetSfx(k))
+    run(c, 1)
+    expect(k.heard()).toEqual([])
+    c.select('matter-2')
+    run(c, 8)
+    const steps = k.heard().filter((i) => i.startsWith('step'))
+    const walked = path.stopS[1] - path.stopS[0]
+    expect(steps.length).toBe(Math.floor(walked / STEP_LEN))
+    expect(steps[0]).not.toBe(steps[1])
+    // the tap on the stop was heard once
+    expect(k.heard().filter((i) => i === 'planetTap')).toHaveLength(1)
+  })
+
+  it('a tap on a locked stop has the soft no, not the tap', () => {
+    const { world } = fakeWorld()
+    const k = kit()
+    const c = new PlanetController(matter, world, createSave(null), null, createPlanetSfx(k))
+    c.select('matter-2')
+    expect(k.heard()).toEqual(['locked'])
+  })
+
+  it('the star reward lands a climbing note per star and the lock breaks with a latch and a harp', () => {
+    const save = createSave(null)
+    save.recordFinish('matter-1', 3)
+    save.setLastPlayed('matter-1')
+    const { world } = fakeWorld()
+    const k = kit()
+    const c = new PlanetController(matter, world, save, rewardFor('matter-1', 0, 3), createPlanetSfx(k))
+    run(c, 12)
+    const stars = k.cues.filter((x) => x.id === 'star')
+    expect(stars.map((x) => Number(x.rate.toFixed(2)))).toEqual([1, 1.26, 1.5])
+    expect(k.heard().slice(-2)).toEqual(['unlock', 'unlockHarp'])
+  })
+
+  it('Play and the flight back to the map have their own sounds', () => {
+    const k = kit()
+    const sfx = createPlanetSfx(k)
+    sfx.play()
+    sfx.back()
+    expect(k.heard()).toEqual(['play', 'mapBack'])
   })
 })

@@ -99,3 +99,8 @@
   .planet.ready .phead, .planet.ready .stops { animation-duration: 0.2s; animation-delay: 0.1s; }
   .planet .sstars i.land, .planet .stop-play, .planet .lock.breaking, .planet .lock.breaking * { animation-duration: 0.01s; animation-delay: 0s; }
 }
+
+/* the sound toggle, top right */
+.planet .psound { position: absolute; z-index: 3; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); opacity: 0; }
+.planet.ready .psound { animation: planet-in 0.9s ease 0.9s both; }
+.planet .soundbtn { display: inline-grid; place-items: center; width: 44px; padding: 0; }

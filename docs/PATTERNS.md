@@ -39,7 +39,7 @@ A mission with an opening and an ending keeps them as plain-TypeScript classes i
 - **Point shapes** (`Look.pointsMat`, `SHAPE` in `src/look/points.ts`): shape 4 is the electron, a gold disc with a white minus, so a mission draws every electron the same way; the overlays use `ui/Electrons.tsx` (a round badge with a minus).
 - **A mission can ripple the whole picture** with `Post.setRipple(strength, radius, width, lens)` (a ring that travels outward with a lens swell; all zeros is a no-op, which is what every other screen uses), read from `world.fx.ripple` by the stage each frame.
 - **A mission can recolour all point sprites** with `look.u.uWash` (0 to 1) and `look.u.uWashCol`; a material that must keep its own colours gets a private `uWash` uniform (the exit gate). It can lift the bloom and the grade at run time with `Post.setBloom` and `Post.setGrade`, read from `world.fx` by the stage each frame.
-- **Sound** is Matter 1's `Sound` (`init` on the first gesture, `sfx.*`, `toggleMute`); `drone(level)` is a steady hum.
+- **Sound** is the shared kit: see "Sound" below. Matter 1 still uses its own `Sound` (`matter-1/audio.ts`).
 
 ### The mission registry
 
@@ -49,9 +49,22 @@ A mission with an opening and an ending keeps them as plain-TypeScript classes i
 
 `src/components/WinCard.tsx` is the card every mission shows: `<WinCard hero="Tardi" chapter="matter" stars={…} message="…" reward={() => game.reward} onPlayAgain={…} />`. `stars` is `null` while playing (the card is closed) and 1 to 3 on the win. The mission writes `message` (its score, its time, what the third star needs). "Back to map" queues the reward and goes to `#/<chapter>`. Its look is custom properties in `src/components/wincard.css` (`--wc-bg`, `--wc-ink`, `--wc-star`, and so on); the defaults are Matter 1's. The card declares them on itself, so a mission with another palette overrides them with a selector that beats `.wincard` (Matter 2: `.m2 .wincard{…}`); setting them on an ancestor does nothing. Matter 1's `ui/WinDialog.tsx` is a thin wrapper.
 
+### Sound
+
+Everything that makes a sound in Matter 2, the map, the planet view and the win card is a **recorded** file played by the shared kit in `src/lib/audio/`. Never synthesise a sound in code. A new mission, and Matter 1's later pass, plug in like this:
+
+1. **Files.** Add the clip to `SFX` in `scripts/build-audio.py` (trim, a gentle low-pass, peak levelling; sources are never committed), run it, add the name to `FILES` in `src/lib/audio/catalog.ts`. Only CC0 files, or CC BY with the line in `CREDITS.md` and the Credits panel (`src/lib/credits.ts`). `catalog.test.ts` fails when a file is missing or has no `CREDITS.md` row.
+2. **Cues.** Add a named cue to `SOUNDS` (file, level 0 to 1, optional `rate` for pitch). One recording serves many cues at different pitches (the element chime is one kalimba note). Long loops (swim, hum) go in `AMBIENT`; the screen sets their level each frame (`kit.ambient(id).set(level)`). A screen's files form a group in `GROUPS`; call `sound.want(group)` when it opens (small, so fetched at once; decoded after the first tap).
+3. **Map events to cues in plain TypeScript.** Matter 2 keeps `soundMap.ts` (a rules event, an element, a dive frame → cues; swim and hum levels) and `audio.ts` (`Matter2Audio`: plays them, owns the music). The game calls it from its event handler and its frame; the sim never knows. Test the mapping, and test a scripted run with `new SoundKit(fakeEnv)` (no speakers; the kit logs every cue, so `kit.heard()` shows what played).
+4. **Music** (`kit.music.play(track)`, `crossfadeTo`, `stop`): streamed, looped with a crossfade, quiet. A request made before the first tap waits for it. Never decode a track whole.
+5. **The first tap.** `App.tsx` starts the audio inside the first pointer, touch or key event of any screen. Do not start audio anywhere else. Cues asked for in that same tap are queued and play once their file is decoded.
+6. **Mute.** One toggle for everything (`kit.setMuted`, `useMuted`, `<SoundToggle />`), remembered in `localStorage`. Put the toggle where the player can reach it on the screen.
+7. **Shared components stay silent unless given sound.** `WinCard` takes an optional `sound` (`open(stars)`, `button()`); `PlanetController` takes optional `step`, `tap`, `locked`. Matter 1 passes none, so it sounds exactly as before.
+8. **Check.** `?debug` exposes `window.__sound` (`cues` with level, pitch and whether it was heard, `heard()`, `music.current`). The music must not be fetched before the first tap (network panel).
+
 ### Still to share
 
-`toasts.ts` moved to `src/lib/toasts.ts` (Matter 1 and Matter 2 both use it). Matter 2 imports Matter 1's `audio.ts` (`Sound`) as it is, and wrote its own card (`ui/Cards.tsx`: one slot for bounce, moment and neon cards, with SVG nuclei, not Matter 1's canvas models), chip and orbital labels. `MomentCard.tsx`, `bubble.ts` and `labels.ts` in `matter-1` stay Matter 1's: the two cards differ in what they draw, so only the slot's rules would be shared, and nothing else reuses them. Move `audio.ts` to `src/lib/` when a third mission needs it.
+`toasts.ts` moved to `src/lib/toasts.ts` (Matter 1 and Matter 2 both use it). Matter 2 wrote its own card (`ui/Cards.tsx`: one slot for bounce, moment and neon cards, with SVG nuclei, not Matter 1's canvas models), chip and orbital labels. `MomentCard.tsx`, `bubble.ts` and `labels.ts` in `matter-1` stay Matter 1's: the two cards differ in what they draw, so only the slot's rules would be shared, and nothing else reuses them.
 
 ## Adding a chapter
 

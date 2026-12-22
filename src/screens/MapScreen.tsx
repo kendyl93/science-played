@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { CHAPTERS, type ChapterId, type ChapterInfo } from '../data/chapters'
+import { sound } from '../lib/audio'
 import { useSave, type Save } from '../lib/save'
 import { veil } from '../lib/veil'
 import { MapStage, type MapStageApi } from '../map/MapStage'
@@ -45,7 +46,11 @@ export function MapScreen() {
     if (!from) veil.set(0, { ms: 300 })
   }, [from])
 
+  // this screen's few sounds are fetched now; they play once the first tap has started the audio
+  useEffect(() => sound.want('ui'), [])
+
   const dismissTitle = useCallback(() => {
+    sound.play('mapTap')
     markTitleSeen()
     setTitleOpen(false)
   }, [])
@@ -66,10 +71,12 @@ export function MapScreen() {
     if (chapter.missions.some((m) => m.built)) {
       // fly the camera down onto the planet; when it fills the screen, the planet view takes over
       setFlying(true)
+      sound.play('mapDive')
       setToast((t) => ({ ...t, on: false }))
       stage.current?.dive(id, () => navigate(`/${id}`, { state: { from: 'map' } }))
       return
     }
+    sound.play('toast')
     setToast({ text: `${chapter.title} is coming soon`, on: true })
     clearTimeout(toastTimer.current)
     toastTimer.current = window.setTimeout(() => setToast((t) => ({ ...t, on: false })), 2400)

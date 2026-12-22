@@ -22,7 +22,16 @@ export interface WorldPort {
 export interface Sfx {
   star(n: number): void
   unlock(): void
+  /** one footfall of the hero's walk */
+  step?(): void
+  /** a stop was picked (open) */
+  tap?(): void
+  /** a locked stop was picked */
+  locked?(): void
 }
+
+/** the hero's footfalls: one every this many units of the path walked */
+export const STEP_LEN = 1.5
 
 /** What the screen draws as DOM: the stops' labels, the play button, the toast. */
 export interface UiState {
@@ -64,6 +73,8 @@ export class PlanetController {
   private pulse = -100
   private laneReach = 0
   private pendingReward: Reward | null
+  /** path walked since the last footfall */
+  private stride = 0
 
   constructor(
     private readonly chapter: ChapterInfo,
@@ -131,10 +142,12 @@ export class PlanetController {
     if (this.rewarding) this.finishReward()
     const v = this.stops[i]
     if (!v.unlocked) {
+      this.sfx?.locked?.()
       const before = this.chapter.missions[i - 1]
       this.toast(before ? `Finish "${before.title}" to open this one` : 'Locked')
       return
     }
+    this.sfx?.tap?.()
     const s = this.world.path.stopS[i]
     this.patch({ selected: id, arrived: false })
     if (Math.abs(this.walker.s - s) < 0.05 && !this.walker.walking) this.patch({ arrived: true })
@@ -158,7 +171,15 @@ export class PlanetController {
   update(dt: number) {
     // the hero's walk
     if (this.walker.walking) {
+      const from = this.walker.s
       const arrived = this.walker.update(dt)
+      // a footfall for each stretch of path the hero covers
+      this.stride += Math.abs(this.walker.s - from)
+      while (this.stride >= STEP_LEN) {
+        this.stride -= STEP_LEN
+        this.sfx?.step?.()
+      }
+      if (arrived) this.stride = 0
       if (arrived) this.patch({ arrived: true })
     }
     this.world.setHero(this.walker.s, this.walker.v)

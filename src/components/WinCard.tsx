@@ -4,6 +4,14 @@ import type { ChapterId } from '../data/chapters'
 import { reward, type Reward } from '../planet/reward'
 import './wincard.css'
 
+/** the sounds a mission may give its win card; Matter 1 gives none and its card stays silent here */
+export interface WinCardSound {
+  /** the card opened with this many stars */
+  open(stars: number): void
+  /** a button of the card was pressed */
+  button(): void
+}
+
 export interface WinCardProps {
   /** the chapter's hero: "Tardi made it!" */
   hero: string
@@ -16,6 +24,7 @@ export interface WinCardProps {
   /** what this run added to the best, read when "Back to map" is pressed; the planet view replays it once */
   reward(): Reward | null
   onPlayAgain(): void
+  sound?: WinCardSound
 }
 
 /**
@@ -23,14 +32,16 @@ export interface WinCardProps {
  * "Back to map". It is a modal dialog, so it opens and closes with `stars`. A mission may retheme it by setting
  * the `--wc-*` custom properties (see wincard.css) on an ancestor.
  */
-export function WinCard({ hero, chapter, stars, message, reward: getReward, onPlayAgain }: WinCardProps) {
+export function WinCard({ hero, chapter, stars, message, reward: getReward, onPlayAgain, sound }: WinCardProps) {
   const dlg = useRef<HTMLDialogElement>(null)
   const navigate = useNavigate()
   useEffect(() => {
     const d = dlg.current
     if (!d) return
-    if (stars !== null && !d.open) d.showModal()
-    else if (stars === null && d.open) d.close()
+    if (stars !== null && !d.open) {
+      d.showModal()
+      sound?.open(stars)
+    } else if (stars === null && d.open) d.close()
   }, [stars])
   const n = stars ?? 3
   return (
@@ -39,10 +50,18 @@ export function WinCard({ hero, chapter, stars, message, reward: getReward, onPl
       <div className="bigstars">{'★'.repeat(n) + '☆'.repeat(3 - n)}</div>
       <p>{message}</p>
       <div className="row">
-        <button onClick={onPlayAgain}>Play again</button>
+        <button
+          onClick={() => {
+            sound?.button()
+            onPlayAgain()
+          }}
+        >
+          Play again
+        </button>
         <button
           onClick={() => {
             // to the planet view, not the universe; a new best is handed over once so the stars can land there
+            sound?.button()
             reward.queue(getReward())
             navigate(`/${chapter}`)
           }}

@@ -1,0 +1,13 @@
+.credits {
+  max-width: min(520px, calc(100vw - 32px)); padding: 20px 22px; border-radius: 16px; color: #dcecf7; background: #07121e;
+  border: 1px solid rgba(160, 210, 255, 0.28); box-shadow: 0 0 40px rgba(60, 140, 255, 0.2); font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+.credits::backdrop { background: rgba(2, 6, 14, 0.7); }
+.credits h2 { margin: 0 0 6px; font-size: 18px; }
+.credits h3 { margin: 14px 0 4px; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #8fb4d4; }
+.credits p { margin: 0 0 6px; }
+.credits a { color: #7fd9ff; }
+.credits .close {
+  margin-top: 12px; min-height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; color: inherit; cursor: pointer;
+  border: 1px solid rgba(160, 220, 255, 0.28); background: rgba(127, 230, 255, 0.12);
+}

@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { Credits } from '../components/Credits'
+import { SoundToggle } from '../components/SoundToggle'
 import { save } from '../lib/save'
 
-/** A small corner control: "Reset progress", then an inline confirm before anything is erased. */
+/** The map's corner controls: the sound toggle, Credits, and "Reset progress" (with an inline confirm before anything is erased). */
 export function ResetControl() {
   const [confirming, setConfirming] = useState(false)
   return (
@@ -13,7 +15,11 @@ export function ResetControl() {
           <button onClick={() => setConfirming(false)}>Keep</button>
         </>
       ) : (
-        <button onClick={() => setConfirming(true)}>Reset progress</button>
+        <>
+          <SoundToggle className="soundtoggle" />
+          <Credits />
+          <button onClick={() => setConfirming(true)}>Reset progress</button>
+        </>
       )}
     </div>
   )

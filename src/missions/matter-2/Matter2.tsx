@@ -42,7 +42,6 @@ export function Matter2() {
       const t = e.target as Element | null
       if (t?.closest?.('dialog')) return
       const key = e.key.toLowerCase()
-      game.sound.init()
       const dive = game.drive.intro
       if (!dive.done) {
         // the intro plays by itself: any key skips the 3 s version, Escape skips the first run's
@@ -70,7 +69,6 @@ export function Matter2() {
       down.delete(e.key.toLowerCase())
       sync()
     }
-    const onPointerDown = () => game.sound.init()
     const onBlur = () => {
       down.clear()
       game.releaseKeys()
@@ -78,9 +76,7 @@ export function Matter2() {
     addEventListener('keydown', onKeyDown)
     addEventListener('keyup', onKeyUp)
     addEventListener('blur', onBlur)
-    addEventListener('pointerdown', onPointerDown)
     return () => {
-      removeEventListener('pointerdown', onPointerDown)
       removeEventListener('keydown', onKeyDown)
       removeEventListener('keyup', onKeyUp)
       removeEventListener('blur', onBlur)
@@ -89,6 +85,12 @@ export function Matter2() {
   }, [game])
 
   useEffect(() => () => game.dispose(), [game])
+
+  // the mission's sound: its files, the music (at the first tap, if there has not been one), the swim and the hum
+  useEffect(() => {
+    game.audio.start()
+    return () => game.audio.stop()
+  }, [game])
 
   // ?debug on the address exposes the game for scripted checks
   useEffect(() => {

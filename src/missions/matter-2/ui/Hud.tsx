@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useMuted } from '../../../lib/audio'
 import { useStore } from '../../../lib/store'
 import type { Matter2Game } from '../game'
 import { Cards } from './Cards'
@@ -64,12 +65,13 @@ function Readout({ game }: Props) {
 
 function Nav({ game }: Props) {
   const navigate = useNavigate()
-  const [muted, setMuted] = useState(game.sound.muted)
+  const muted = useMuted()
+  const kit = game.audio.kit
   return (
     <div className="nav">
-      <button className="alt" onClick={() => navigate('/matter')}>← Planet</button>
-      <button className="alt" onClick={() => game.reset()}>Restart</button>
-      <button className="alt" aria-pressed={!muted} onClick={() => setMuted(game.sound.toggleMute())}>{muted ? 'Sound off' : 'Sound on'}</button>
+      <button className="alt" data-sfx onClick={() => navigate('/matter')}>← Planet</button>
+      <button className="alt" data-sfx onClick={() => game.reset()}>Restart</button>
+      <button className="alt" aria-pressed={!muted} onClick={() => { kit.setMuted(!muted); if (muted) kit.play('button') }}>{muted ? 'Sound off' : 'Sound on'}</button>
     </div>
   )
 }
@@ -136,7 +138,9 @@ export function Hud({ game }: Props) {
   }, [game])
   // a click leaves no button focused, so Space and Enter go on being the keys that fly (a keyboard user who tabs to a button still presses it)
   const unfocus = (e: React.MouseEvent) => {
-    if (e.detail > 0) (e.target as HTMLElement).closest('button')?.blur()
+    const b = (e.target as HTMLElement).closest('button')
+    if (b && b.hasAttribute('data-sfx')) game.audio.kit.play('button')
+    if (e.detail > 0) b?.blur()
   }
   return (
     <div className="hud" onClick={unfocus}>

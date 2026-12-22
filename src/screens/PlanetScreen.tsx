@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { SoundToggle } from '../components/SoundToggle'
+import { sound } from '../lib/audio'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { CHAPTERS, missionPath, type ChapterInfo } from '../data/chapters'
 import { save, useSave } from '../lib/save'
@@ -58,29 +60,20 @@ function PlanetView({ chapter }: { chapter: ChapterInfo }) {
   useEffect(() => void reward.take(), [])
   // fetch the built missions' code now, so Play does not wait on the network
   useEffect(() => chapter.missions.forEach((m) => m.built && preloadMission(m.id)), [chapter])
-  useEffect(() => () => sfx.dispose(), [sfx])
+  // this screen's few sounds are fetched now; they play once the first tap has started the audio
+  useEffect(() => sound.want('ui'), [])
   useEffect(() => {
     const title = document.title
     document.title = `${chapter.title} · Science, Played`
     return () => void (document.title = title)
   }, [chapter.title])
 
-  // the first tap starts the audio (browsers need a gesture)
-  useEffect(() => {
-    const init = () => sfx.init()
-    addEventListener('pointerdown', init, { once: true })
-    addEventListener('keydown', init, { once: true })
-    return () => {
-      removeEventListener('pointerdown', init)
-      removeEventListener('keydown', init)
-    }
-  }, [sfx])
-
   const fly = useCallback(() => {
     if (leaving.current) return
     leaving.current = true
+    sfx.back()
     stage.current?.leave(() => navigate('/', { state: { from: chapter.id } }))
-  }, [navigate, chapter.id])
+  }, [navigate, chapter.id, sfx])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !e.metaKey && !e.ctrlKey && !e.altKey) fly()
@@ -93,12 +86,13 @@ function PlanetView({ chapter }: { chapter: ChapterInfo }) {
     (v: StopView) => {
       if (leaving.current) return
       leaving.current = true
+      sfx.play()
       const go = () => navigate(missionPath(chapter, chapter.missions.find((m) => m.id === v.id)!))
       if (reduced) return go()
       veil.set(1, { tone: 'dark', ms: 350 })
       window.setTimeout(go, 360)
     },
-    [navigate, chapter, reduced],
+    [navigate, chapter, reduced, sfx],
   )
 
   // labels follow their stops every frame without a React render
@@ -134,6 +128,9 @@ function PlanetView({ chapter }: { chapter: ChapterInfo }) {
           <span className="ptotal" aria-label={`${got} of ${built.length * 3} stars`}>★ {got} / {built.length * 3}</span>
         </div>
       </header>
+      <div className="psound">
+        <SoundToggle className="back soundbtn" />
+      </div>
       {ctl && <StopLabels ctl={ctl} chapter={chapter} labelEls={labelEls} onPlay={play} />}
     </div>
   )

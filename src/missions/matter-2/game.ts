@@ -2,7 +2,8 @@ import { save as realSave, type Save } from '../../lib/save'
 import { createStore, type Store } from '../../lib/store'
 import { Toasts } from '../../lib/toasts'
 import { rewardFor, type Reward } from '../../planet/reward'
-import { Sound } from '../matter-1/audio'
+import { sound as sharedKit, type SoundKit } from '../../lib/audio'
+import { Matter2Audio } from './audio'
 import { Follow, type Frame } from './follow'
 import { playThrough, type Pause, type Report } from './script'
 import type { Drive } from './scene'
@@ -97,6 +98,8 @@ export interface GameOptions {
   small: boolean
   reduced: boolean
   save?: Pick<Save, 'hasSeen' | 'markSeen' | 'bestStars' | 'recordFinish'>
+  /** the sound kit (the shared one by default; a test passes its own) */
+  kit?: SoundKit
 }
 
 export interface ChipView {
@@ -161,7 +164,8 @@ export class Matter2Game {
   readonly pad = { up: false, down: false }
   /** every element-change moment shown, in order, for scripted checks */
   readonly momentLog: MomentView[] = []
-  readonly sound = new Sound()
+  /** every sound of the mission: the cues, the swim and the hum, the music */
+  readonly audio: Matter2Audio
   readonly stats: Stats = { dpr: 1, small: false, objects: 0, calls: 0, shaderErrors: 0 }
   readonly touch = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches
 
@@ -198,7 +202,8 @@ export class Matter2Game {
   private goalKey = ''
   private hintKey = ''
 
-  constructor({ small, reduced, save }: GameOptions) {
+  constructor({ small, reduced, save, kit }: GameOptions) {
+    this.audio = new Matter2Audio(kit ?? sharedKit)
     this.small = small
     this.reduced = reduced
     this.saved = save ?? realSave
@@ -210,6 +215,16 @@ export class Matter2Game {
     this.hints = new Hints(this.saved)
     this.toasts = new Toasts(() => this.rclock)
     this.forge.on((e) => this.onEvent(e))
+    // the one card slot: a soft sound as a card opens and as it closes
+    let cardKey = ''
+    this.cards.current.subscribe(() => {
+      const c = this.cards.current.get(), key = c ? (c.type === 'bounce' ? 'b' + c.kind : c.type === 'moment' ? 'm' + c.moment.z : 'finale') : ''
+      if (key === cardKey) return
+      const was = cardKey
+      cardKey = key
+      if (key) this.audio.card(true)
+      else if (was) this.audio.card(false)
+    })
     this.hud = createStore<HudSnap>(this.snapshot())
     this.introView = createStore<IntroSnap>(this.introSnap())
     if (this.drive.intro.done) this.introDone()
@@ -245,6 +260,7 @@ export class Matter2Game {
     this.releaseKeys()
     this.drive.finale.reset()
     this.toasts.hold(false)
+    this.audio.reset()
     // a restart goes straight to the atom: no zoom
     this.drive.intro = new Intro('none')
     this.forge.reset()
@@ -259,9 +275,9 @@ export class Matter2Game {
     const intro = this.drive.intro
     if (!intro.done) {
       // the dive and the fall: the forge waits; the burst into the cloud has its whoosh
-      const before = intro.phase
       intro.update(rdt)
-      if (before === 'zoom' && intro.phase === 'fall') this.sound.whoosh()
+      this.audio.intro({ mode: intro.mode, phase: intro.phase, pv: intro.pv, card: intro.card ? intro.card.index : null })
+      this.audio.frame({ speed: 0, curled: false, distance: 99, glow: 0, intro: true })
       this.syncIntro()
       return
     }
@@ -286,6 +302,8 @@ export class Matter2Game {
     this.lastAt = [at[0], at[1], at[2]]
     this.stepGuide(rdt)
     this.stepFinale(rdt)
+    const v = this.forge.tardi.vel
+    this.audio.frame({ speed: Math.hypot(v[0], v[1], v[2]), curled: this.forge.tardi.setting === 'tun', distance: hyp(at), glow: this.drive.finale.glow, intro: false })
     this.refreshHud(false)
   }
 
@@ -297,6 +315,7 @@ export class Matter2Game {
     if (goal.text !== this.goalKey) {
       this.goalKey = goal.text
       this.goal.set({ text: goal.text })
+      if (goal.text) this.audio.goal()
     }
     // hints: what the atom wants, how far the nearest of it is, and what Tardi holds
     const want = f.won ? null : goal.point?.type === 'particle' && !t.carry ? goal.point.kind : null
@@ -305,6 +324,7 @@ export class Matter2Game {
     const hk = id ?? ''
     if (hk !== this.hintKey) {
       this.hintKey = hk
+      if (id) this.audio.hint()
       this.hintView.set(id ? { id, step: HINT_IDS.indexOf(id) + 1, text: withKeys(HINT_TEXT[id][this.touch ? 1 : 0], this.touch) } : null)
     }
     // the camera: near the nucleus it takes it in; carrying something near where it goes (or flying to a place) it turns to face it
@@ -322,12 +342,11 @@ export class Matter2Game {
   /** The neon glow, the exit, and the end of the mission when Tardi goes through. */
   private stepFinale(rdt: number) {
     const fin = this.drive.finale
-    this.sound.drone(fin.glow)
     const ev = fin.update(rdt, this.forge.tardi.pos)
     if (ev === 'card') this.cards.show({ type: 'finale' })
     else if (ev === 'open') {
       this.say(EXIT_OPEN, 12000)
-      this.sound.sfx.door()
+      this.audio.exitOpen()
     } else if (ev === 'done') this.finish()
   }
 
@@ -336,7 +355,6 @@ export class Matter2Game {
     const f = this.forge
     this.reward = rewardFor('matter-2', this.saved.bestStars('matter-2'), f.stars)
     this.saved.recordFinish('matter-2', f.stars)
-    this.sound.sfx.win()
     // the win card has the screen: no card or toast stays behind it
     this.cards.clear()
     this.toasts.hold(true)
@@ -413,6 +431,7 @@ export class Matter2Game {
     this.forge.toggle(s)
   }
   release() {
+    if (this.forge.tardi.carry) this.audio.release()
     this.forge.release()
   }
   releaseKeys() {
@@ -453,6 +472,7 @@ export class Matter2Game {
   // ---- events from the rules ----
 
   private onEvent(e: ForgeEvent) {
+    this.audio.forge(e)
     switch (e.type) {
       case 'bounce':
         this.bounced(e.kind)
@@ -513,6 +533,9 @@ export class Matter2Game {
   /** An element change: a full card at helium, carbon and neon (the game slows), a small chip at beryllium and oxygen. */
   private elementChanged(z: number) {
     const kind = momentKind(z)
+    // every new element has its chime; the ones with a card are full, the rest soft
+    this.audio.protons(z)
+    this.audio.element(z, kind === 'card' ? 'card' : 'chip')
     if (!kind) return
     const after = { protons: this.forge.protons, neutrons: this.forge.neutrons }
     const m = momentFor(nucleusBefore(after, this.lastPlaced), after)
@@ -520,10 +543,8 @@ export class Matter2Game {
     if (kind === 'card') {
       this.slowT = 2
       this.cards.show({ type: 'moment', moment: m })
-      this.sound.sfx.moment()
     } else {
       this.showChip(m.chip)
-      this.sound.sfx.chip()
     }
   }
 
@@ -531,7 +552,6 @@ export class Matter2Game {
     const first = !this.seen.has('hit:' + kind)
     this.seen.add('hit:' + kind)
     this.refreshHud(true)
-    this.sound.sfx.hit()
     this.say(first ? HITS[kind].first : HITS[kind].again, first ? 8000 : 4000)
   }
 
@@ -569,7 +589,6 @@ export class Matter2Game {
 
   dispose() {
     clearTimeout(this.chipTimer)
-    this.sound.close()
     this.toasts.dispose()
     this.frameCbs.clear()
   }
