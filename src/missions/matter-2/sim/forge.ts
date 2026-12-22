@@ -13,10 +13,13 @@ export type Setting = 'off' | 'minus' | 'plus' | 'tun'
 export type BounceKind = 'repel' | 'full' | 'fall' | 'neutral'
 export type HitKind = 'charge' | 'alpha'
 
+/** Tardi's body length in game units (drawn about 1.3 to 1.5 long); the pull is measured in it */
+export const TARDI_LEN = 1.4
+
 /** The numbers of play, in game units (the atom's 1s sphere is 2.6 across, a 2p lobe reaches 8.7) and seconds. */
 export const FORGE = {
-  /** a charged Tardi pulls the opposite charge from this far */
-  PULL_R: 9,
+  /** a charged Tardi pulls the opposite charge from this far: 2.5 Tardi-lengths, so a particle has to be found, not waited for */
+  PULL_R: 2.5 * TARDI_LEN,
   PULL_SPEED: 5,
   /** touching: a pulled particle or a neutron is caught */
   GRAB_R: 1.05,
@@ -26,13 +29,20 @@ export const FORGE = {
   NUC_ZONE: 3.6,
   /** where Tardi stops when it flies to the nucleus */
   NUC_STOP: 2.8,
-  SPAWN_R: 13,
-  /** a particle that drifts past this is gone, and a new one comes */
+  /** free particles wander in this shell: the outer electron cloud and the void beyond it, never near the nucleus */
+  WANDER_MIN: 9.2,
+  WANDER_MAX: 14,
+  /** how fast a free particle wanders, and how fast the heavy alphas do */
+  WANDER_SPEED: 0.85,
+  ALPHA_SPEED: 1.9,
+  /** a new particle appears at least this far from Tardi */
+  SPAWN_AWAY: 8,
+  /** a lost (bounced) particle that drifts past this is gone, and a new one comes */
   OUT_R: 18,
   FLY_SPEED: 7,
   MOVE_SPEED: 7,
   /** Tardi stays inside this */
-  MAX_R: 14,
+  MAX_R: 15.5,
   HIT_COOLDOWN: 1.5,
   KICK: 9,
   /** arrival tolerance for a tapped point */
@@ -52,6 +62,8 @@ export interface Particle {
   pulled: boolean
   /** an alpha that has struck Tardi once does not strike it again on the same crossing */
   struck: boolean
+  /** the supply's particles meander through the outer cloud; one a script spawns keeps the velocity it was given */
+  wander: boolean
   /** how a lost particle left: pinged away by the nucleus, spun off an orbital, or just drifted off */
   cause: 'repel' | 'spin' | 'away' | null
 }
@@ -224,9 +236,9 @@ export class Forge {
     this.move = [0, 0, 0]
     for (const k of KINDS) this.cd[k] = 0
     this.emit({ type: 'reset' })
-    // what the atom needs is already on its way, part-way in
+    // what the atom needs is already out in the cloud, some of it in sight of where Tardi starts
     const want = this.targets()
-    for (const k of KINDS) for (let i = 0; i < want[k]; i++) this.advance(this.spawnDrifter(k), this.rng.RR(2, 6))
+    for (const k of KINDS) for (let i = 0; i < want[k]; i++) this.spawnDrifter(k, [5, 12])
   }
 
   // ---- what Tardi can be told to do ----
@@ -393,13 +405,13 @@ export class Forge {
       } else {
         p.pulled = false
         const d = sub(t.pos, p.pos), r = len(d)
-        // the opposite charge is pulled in, from some way off, while Tardi is not curled and the run is not over
+        // the opposite charge is pulled in, from a couple of Tardi-lengths off, while Tardi is not curled and the run is not over
         if (!this.won && sign * Math.sign(CHARGE[p.kind]) < 0 && r < FORGE.PULL_R) {
           p.pulled = true
           // with its hands full, Tardi keeps the particles that come to a stop beside it
           if (!t.carry || r > 2.2) lerpTo(p.vel, scale(d, FORGE.PULL_SPEED / (r || 1)), 1 - Math.exp(-4 * dt))
           else lerpTo(p.vel, [0, 0, 0], 1 - Math.exp(-6 * dt))
-        }
+        } else if (p.wander) this.meander(p, dt)
       }
       for (let k = 0; k < 3; k++) p.pos[k] += p.vel[k] * dt
       if (len(p.pos) > FORGE.OUT_R || (p.state === 'lost' && p.age > 8)) {
@@ -407,6 +419,23 @@ export class Forge {
         if (t.fly?.target.type === 'particle' && t.fly.target.id === p.id) t.fly = null
       }
     }
+  }
+
+  /**
+   * A free particle wanders: its velocity is a slow random walk, its speed settles at its kind's own, and the shell
+   * keeps it in the outer cloud and the void beyond (a soft push in from the far edge and out from the near one).
+   * Nothing draws it toward the nucleus, so it has to be found.
+   */
+  private meander(p: Particle, dt: number) {
+    const r = this.rng, a = p.kind === 'a', sp0 = a ? FORGE.ALPHA_SPEED : FORGE.WANDER_SPEED
+    const g = () => (r.rnd() + r.rnd() + r.rnd() - 1.5) * 2
+    const sig = (a ? 0.45 : 0.8) * Math.sqrt(dt)
+    for (let k = 0; k < 3; k++) p.vel[k] += g() * sig
+    const sp = len(p.vel) || 1e-6, k = 1 - Math.exp(-1.6 * dt)
+    for (let i = 0; i < 3; i++) p.vel[i] *= 1 + (sp0 / sp - 1) * k
+    const rad = len(p.pos) || 1e-6, hi = FORGE.WANDER_MAX - 1.2, lo = FORGE.WANDER_MIN + 1.2
+    const push = rad > hi ? -(rad - hi) * 3.5 : rad < lo ? (lo - rad) * 3.5 : 0
+    if (push) for (let i = 0; i < 3; i++) p.vel[i] += (p.pos[i] / rad) * push * dt
   }
 
   /** touches: a neutron is caught on contact, a pulled particle when it arrives; a stray alpha is a hit */
@@ -578,27 +607,29 @@ export class Forge {
     }
   }
 
-  /** A particle at the edge of the atom, drifting across it. Alphas are heavy and fast. */
-  spawnDrifter(kind: Kind): Particle {
+  /**
+   * A new particle in the outer cloud or the void beyond it, wandering. It appears `SPAWN_AWAY` or more from Tardi (or
+   * inside `within`, a [near, far] range of distances from Tardi, for the first ones, so some are in sight at the start).
+   */
+  spawnDrifter(kind: Kind, within?: [number, number]): Particle {
     const r = this.rng, t = this.tardi
+    const [near, far] = within ?? [FORGE.SPAWN_AWAY, Infinity]
     let from: Vec3 = [0, 0, 0]
-    for (let tries = 0; tries < 6; tries++) {
-      from = scale(norm([r.RR(-1, 1), r.RR(-1, 1), r.RR(-1, 1)]), FORGE.SPAWN_R)
-      if (dist(from, t.pos) > 4) break
+    for (let tries = 0; tries < 40; tries++) {
+      from = scale(norm([r.RR(-1, 1), r.RR(-1, 1), r.RR(-1, 1)]), r.RR(FORGE.WANDER_MIN + 0.6, FORGE.WANDER_MAX - 0.6))
+      const d = dist(from, t.pos)
+      if (d >= near && d <= far) break
     }
-    const aim = scale(norm([r.RR(-1, 1), r.RR(-1, 1), r.RR(-1, 1)]), 5 * Math.cbrt(r.rnd()))
-    const speed = kind === 'a' ? r.RR(2.3, 3) : r.RR(0.9, 1.5)
-    return this.spawn(kind, from, scale(norm(sub(aim, from)), speed))
-  }
-
-  /** put a particle into play (the supply uses this; tests and scripts may too) */
-  spawn(kind: Kind, pos: Vec3, vel: Vec3 = [0, 0, 0]): Particle {
-    const p: Particle = { id: this.nextId++, kind, pos: [...pos], vel: [...vel], state: 'drift', age: 0, pulled: false, struck: false, cause: null }
-    this.particles.push(p)
+    const speed = kind === 'a' ? FORGE.ALPHA_SPEED : FORGE.WANDER_SPEED
+    const p = this.spawn(kind, from, scale(norm([r.RR(-1, 1), r.RR(-1, 1), r.RR(-1, 1)]), speed))
+    p.wander = true
     return p
   }
 
-  private advance(p: Particle, secs: number) {
-    for (let i = 0; i < 3; i++) p.pos[i] += p.vel[i] * secs
+  /** put a particle into play: it keeps the velocity it is given (the supply uses `spawnDrifter`, which wanders; tests and scripts use this) */
+  spawn(kind: Kind, pos: Vec3, vel: Vec3 = [0, 0, 0]): Particle {
+    const p: Particle = { id: this.nextId++, kind, pos: [...pos], vel: [...vel], state: 'drift', age: 0, pulled: false, struck: false, wander: false, cause: null }
+    this.particles.push(p)
+    return p
   }
 }

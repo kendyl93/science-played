@@ -3,7 +3,7 @@ import { createStore, type Store } from '../../lib/store'
 import { Toasts } from '../../lib/toasts'
 import { rewardFor, type Reward } from '../../planet/reward'
 import { Sound } from '../matter-1/audio'
-import { Orbit } from './orbit'
+import { Follow, type Frame } from './follow'
 import { playThrough, type Pause, type Report } from './script'
 import type { Drive } from './scene'
 import type { OrbitalId } from './sim/atom'
@@ -11,11 +11,14 @@ import { Bot } from './sim/bot'
 import { Cards } from './sim/cards'
 import { starsFor } from './sim/elements'
 import { Finale } from './sim/finale'
-import { Forge, type BounceKind, type ForgeEvent, type HitKind, type Kind, type Setting } from './sim/forge'
+import { Forge, FORGE, orbitalScore, TARDI_START, type BounceKind, type ForgeEvent, type HitKind, type Kind, type Setting } from './sim/forge'
+import { goalFor, pointerTarget } from './sim/guide'
+import { Hints, HINT_IDS, type HintId } from './sim/hints'
 import { Intro, introMode, type IntroMode, type IntroPhase } from './sim/intro'
 import { momentFor, momentKind, nucleusBefore, type MomentView } from './sim/moments'
-import { flyTo, pickAt, type Projector } from './sim/pick'
-import { BOUNCES, EXIT_OPEN, HINTS, HITS, LOCKED, WELCOME, withKeys } from './texts'
+import type { Vec3 } from './sim/atom'
+import { flyTo, pickAt, type Caster, type Projector } from './sim/pick'
+import { BOUNCES, EXIT_OPEN, HINT_TEXT, HINTS, HITS, LOCKED, WELCOME, withKeys } from './texts'
 
 /** What the stage measures about itself, for scripted checks (`window.__m2.stats` with `?debug`). */
 export interface Stats {
@@ -57,11 +60,37 @@ export const INTRO_SEEN = 'matter-2:intro'
 export interface IntroSnap {
   mode: IntroMode
   phase: IntroPhase
-  /** the stop whose card is up, or null */
-  stop: number | null
+  /** the card on show (0 the drop, 1 the molecule, 2 the atom), or null; how far it has slid in is read each frame */
+  card: number | null
   /** the first run shows a Skip button */
   skippable: boolean
 }
+
+/** the goal line at the top of the screen */
+export interface GoalView {
+  text: string
+}
+/** the first-run hint on show: which of the four (1 to 4) and what it says */
+export interface HintView {
+  id: HintId
+  step: number
+  text: string
+}
+
+/** the virtual joystick under the left thumb: the finger's start (ox, oy), the knob (kx, ky) in CSS pixels, and the push (x right, y forward, each -1 to 1) */
+export interface Stick {
+  active: boolean
+  ox: number
+  oy: number
+  kx: number
+  ky: number
+  x: number
+  y: number
+}
+/** how far the finger may pull the knob, CSS pixels */
+export const STICK_R = 56
+/** a push smaller than this share of the stick's reach is not a push */
+const STICK_DEAD = 0.14
 
 /** what the game needs besides the screen: the save it reads and writes (the real one by default) and whether this is a restart */
 export interface GameOptions {
@@ -80,6 +109,15 @@ export interface WinResult {
   secs: number
 }
 
+/** the view at the start of a run: from Tardi's start toward the nucleus, a little above level */
+const START_VIEW = { yaw: Math.atan2(TARDI_START[0], TARDI_START[2]), pitch: -0.12 }
+const clamp1 = (v: number) => Math.min(1, Math.max(-1, v))
+const smooth01 = (x: number) => {
+  const k = Math.min(1, Math.max(0, x))
+  return k * k * (3 - 2 * k)
+}
+const hyp = (a: Vec3, b: Vec3 = [0, 0, 0]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
 /** a first-time card slows the game to this for a moment */
 const SLOW = 0.3
 /** the keys that move Tardi: camera-relative, so `fwd` is into the screen */
@@ -90,14 +128,16 @@ export interface Move {
 }
 
 /**
- * Matter 2, Into the atom, as one object: the forge rules, the orbiting camera, the cards and the clock. It runs from the
+ * Matter 2, Into the atom, as one object: the forge rules, the follow camera, the cards and the clock. It runs from the
  * render loop (`update`, then the scene draws), so React never sees a frame. Overlays read the few stores below.
  * With `?debug`, `window.__m2` is this object: `forge` is the rules and `bot` plays them (`bot.forgeNeon()`).
  */
 export class Matter2Game {
   readonly forge = new Forge()
   readonly bot = new Bot(this.forge)
-  readonly orbit: Orbit
+  readonly follow: Follow
+  /** what the camera is asked to frame this frame: the nucleus when near it, a destination to face */
+  readonly frame: Frame = { focus: [0, 0, 0], w: 0, aim: null }
   readonly small: boolean
   readonly reduced: boolean
   readonly toasts: Toasts
@@ -111,6 +151,14 @@ export class Matter2Game {
   /** the zoom intro and the neon finale; the scene draws them, this steps them */
   readonly drive: Drive
   readonly introView: Store<IntroSnap>
+  /** the goal line, the first-run hint, and where the soft pointer aims */
+  readonly goal: Store<GoalView> = createStore<GoalView>({ text: '' })
+  readonly hintView: Store<HintView | null> = createStore<HintView | null>(null)
+  readonly hints: Hints
+  aimTarget: { pos: Vec3; label: string } | null = null
+  /** the virtual joystick, and the up and down buttons of a touch screen */
+  readonly stick: Stick = { active: false, ox: 0, oy: 0, kx: 0, ky: 0, x: 0, y: 0 }
+  readonly pad = { up: false, down: false }
   /** every element-change moment shown, in order, for scripted checks */
   readonly momentLog: MomentView[] = []
   readonly sound = new Sound()
@@ -119,6 +167,11 @@ export class Matter2Game {
 
   /** where world points land on screen; the scene fills this in */
   project: Projector = () => null
+  /** the ray through a screen point, and a world point in camera space; the scene fills these in */
+  cast: Caster = () => null
+  toCamera: (p: Vec3) => Vec3 = () => [0, 0, -1]
+  /** the view's size and the tangent of half its vertical field of view, for the pointer */
+  readonly view = { w: 1, h: 1, tanH: 0.36 }
   /** the held keys, camera-relative */
   readonly keys: Move = { fwd: 0, right: 0, up: 0 }
   private readonly frameCbs = new Set<() => void>()
@@ -139,6 +192,11 @@ export class Matter2Game {
   private introKey = ''
   /** what was last put into the nucleus ('p' or 'a'): an element change is undone by it to find the nucleus before */
   private lastPlaced: 'p' | 'a' = 'p'
+  /** how far Tardi has flown this run, game units */
+  private travel = 0
+  private lastAt: Vec3 = [...TARDI_START]
+  private goalKey = ''
+  private hintKey = ''
 
   constructor({ small, reduced, save }: GameOptions) {
     this.small = small
@@ -147,8 +205,9 @@ export class Matter2Game {
     // the first run plays the full intro; after that a 3 s version; reduced motion always gets the short one
     this.drive = { intro: new Intro(introMode({ seen: this.saved.hasSeen(INTRO_SEEN), reduced })), finale: new Finale() }
     this.stats.small = small
-    // a 3/4 view that turns by itself, slowly (one turn in about three minutes); not at all with reduced motion
-    this.orbit = new Orbit({ azimuth: 0.62, elevation: 0.4, target: [0.6, 0.2, 0], autoSpeed: reduced ? 0 : 0.0335 })
+    // the view starts facing the nucleus from where Tardi begins, a little above level
+    this.follow = new Follow({ yaw: START_VIEW.yaw, pitch: START_VIEW.pitch })
+    this.hints = new Hints(this.saved)
     this.toasts = new Toasts(() => this.rclock)
     this.forge.on((e) => this.onEvent(e))
     this.hud = createStore<HudSnap>(this.snapshot())
@@ -177,6 +236,13 @@ export class Matter2Game {
     this.reward = null
     this.momentLog.length = 0
     this.lastPlaced = 'p'
+    this.travel = 0
+    this.lastAt = [...TARDI_START]
+    this.follow.yaw = START_VIEW.yaw
+    this.follow.pitch = START_VIEW.pitch
+    this.follow.snap()
+    this.hints.reset()
+    this.releaseKeys()
     this.drive.finale.reset()
     this.toasts.hold(false)
     // a restart goes straight to the atom: no zoom
@@ -187,14 +253,15 @@ export class Matter2Game {
     this.syncIntro()
   }
 
-  /** First half of a frame, before the scene draws: the camera and the rules. */
+  /** First half of a frame, before the scene draws: the keys and the rules (the scene moves the camera). */
   update(rdt: number) {
     this.rclock += rdt
-    this.orbit.update(rdt)
     const intro = this.drive.intro
     if (!intro.done) {
-      // the zoom and the fall: the forge waits
+      // the dive and the fall: the forge waits; the burst into the cloud has its whoosh
+      const before = intro.phase
       intro.update(rdt)
+      if (before === 'zoom' && intro.phase === 'fall') this.sound.whoosh()
       this.syncIntro()
       return
     }
@@ -208,13 +275,48 @@ export class Matter2Game {
       this.ts += (SLOW - this.ts) * Math.min(1, rdt * 12)
     } else this.ts += (1 - this.ts) * Math.min(1, rdt * 2.2)
 
-    // the keys push Tardi relative to the camera: W is into the screen, D to its right
-    const az = this.orbit.azimuth, k = this.keys
-    const f: [number, number] = [-Math.sin(az), -Math.cos(az)], r: [number, number] = [Math.cos(az), -Math.sin(az)]
-    this.forge.move = [f[0] * k.fwd + r[0] * k.right, k.up, f[1] * k.fwd + r[1] * k.right]
+    // the keys and the stick push Tardi along the view: W is where it looks, D to its right, Space up, Shift down
+    const k = this.keys, s = this.stick
+    const fwd = clamp1(k.fwd + s.y), right = clamp1(k.right + s.x), up = clamp1(k.up + (this.pad.up ? 1 : 0) - (this.pad.down ? 1 : 0))
+    const H = this.follow.forward(), R = this.follow.right()
+    this.forge.move = [H[0] * fwd + R[0] * right, H[1] * fwd + up, H[2] * fwd + R[2] * right]
     this.forge.step(rdt * this.ts)
+    const at = this.forge.tardi.pos
+    this.travel += hyp(at, this.lastAt)
+    this.lastAt = [at[0], at[1], at[2]]
+    this.stepGuide(rdt)
     this.stepFinale(rdt)
     this.refreshHud(false)
+  }
+
+  /** the goal line, the soft pointer, the first-run hints, and what the camera should frame */
+  private stepGuide(rdt: number) {
+    const f = this.forge, t = f.tardi, fin = this.drive.finale
+    const goal = goalFor(f, fin.state)
+    this.aimTarget = pointerTarget(f, goal, fin.exit)
+    if (goal.text !== this.goalKey) {
+      this.goalKey = goal.text
+      this.goal.set({ text: goal.text })
+    }
+    // hints: what the atom wants, how far the nearest of it is, and what Tardi holds
+    const want = f.won ? null : goal.point?.type === 'particle' && !t.carry ? goal.point.kind : null
+    this.hints.update({ dt: rdt, travel: this.travel, want, wantDistance: want && this.aimTarget ? hyp(this.aimTarget.pos, t.pos) : null, setting: t.setting, carry: t.carry?.kind ?? null })
+    const id = this.hints.current
+    const hk = id ?? ''
+    if (hk !== this.hintKey) {
+      this.hintKey = hk
+      this.hintView.set(id ? { id, step: HINT_IDS.indexOf(id) + 1, text: withKeys(HINT_TEXT[id][this.touch ? 1 : 0], this.touch) } : null)
+    }
+    // the camera: near the nucleus it takes it in; carrying something near where it goes (or flying to a place) it turns to face it
+    const fr = this.frame, r = hyp(t.pos)
+    fr.w = f.won ? 0 : 1 - smooth01((r - 3.2) / 5.8)
+    fr.aim = null
+    const to = this.aimTarget
+    if (!f.won && t.carry && to && hyp(to.pos, t.pos) < 7) {
+      // an electron already inside its orbital has nothing to face; neither does a nucleon inside the nucleus
+      const inside = goal.point?.type === 'orbital' ? orbitalScore(goal.point.id, t.pos) <= 1 : r <= FORGE.NUC_ZONE
+      if (!inside) fr.aim = to.pos
+    } else if (!f.won && t.fly && t.fly.target.type !== 'point') fr.aim = t.fly.pos
   }
 
   /** The neon glow, the exit, and the end of the mission when Tardi goes through. */
@@ -258,7 +360,7 @@ export class Matter2Game {
 
   private introSnap(): IntroSnap {
     const i = this.drive.intro
-    return { mode: i.mode, phase: i.phase, stop: i.cardStop, skippable: i.mode === 'full' && i.phase !== 'done' }
+    return { mode: i.mode, phase: i.phase, card: i.card ? i.card.index : null, skippable: i.mode === 'full' && i.phase !== 'done' }
   }
 
   private syncIntro() {
@@ -295,7 +397,7 @@ export class Matter2Game {
     }
     // once neon is made there is nothing left to pick: a tap flies to the exit, when it is open
     if (this.forge.won) this.flyToExit()
-    else flyTo(this.forge, pickAt(this.forge, this.project, sx, sy))
+    else flyTo(this.forge, pickAt(this.forge, this.project, sx, sy, undefined, this.cast))
   }
 
   /** fly Tardi to the exit the neon glow opened; false while there is none */
@@ -315,6 +417,29 @@ export class Matter2Game {
   }
   releaseKeys() {
     this.keys.fwd = this.keys.right = this.keys.up = 0
+    this.stickEnd()
+    this.pad.up = this.pad.down = false
+  }
+
+  /** the left thumb went down at (x, y): the stick's middle is there */
+  stickStart(x: number, y: number) {
+    Object.assign(this.stick, { active: true, ox: x, oy: y, kx: x, ky: y, x: 0, y: 0 })
+  }
+  /** the thumb moved to (x, y): the push is how far it is from where it began, as a share of the stick's reach, with a small dead zone */
+  stickMove(x: number, y: number) {
+    const s = this.stick
+    if (!s.active) return
+    const dx = x - s.ox, dy = y - s.oy, d = Math.hypot(dx, dy), k = d > STICK_R ? STICK_R / d : 1
+    s.kx = s.ox + dx * k
+    s.ky = s.oy + dy * k
+    const m = Math.min(1, d / STICK_R)
+    const push = m < STICK_DEAD ? 0 : (m - STICK_DEAD) / (1 - STICK_DEAD)
+    s.x = d > 0 ? (dx / d) * push : 0
+    // up on the screen is forward
+    s.y = d > 0 ? (-dy / d) * push : 0
+  }
+  stickEnd() {
+    Object.assign(this.stick, { active: false, x: 0, y: 0 })
   }
   dismissCard() {
     this.cards.dismiss()

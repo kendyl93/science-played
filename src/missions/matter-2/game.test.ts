@@ -23,30 +23,46 @@ const play = () => {
 }
 
 describe('the intro: when it plays', () => {
-  it('the first run is the full intro, and it waits for the player at each stop', () => {
+  it('the first run is the full dive, one continuous move that the player can skip', () => {
     const { g } = make()
     expect(g.drive.intro.mode).toBe('full')
     run(g, 5)
     expect(g.drive.intro.phase).toBe('zoom')
-    expect(g.drive.intro.stop).toBe(0)
-    expect(g.introView.get()).toMatchObject({ mode: 'full', phase: 'zoom', stop: 0, skippable: true })
+    expect(g.introView.get()).toMatchObject({ mode: 'full', phase: 'zoom', skippable: true })
   })
 
-  it('holding the zoom goes through the three stops, then Tardi falls, then play begins and the forge starts moving', () => {
+  it('the dive never stops: the counter keeps falling through all three cards, then Tardi falls, then play begins and the forge starts moving', () => {
     const { g } = make()
-    const stops: number[] = []
+    const cards: number[] = []
+    let last = Infinity
     for (let n = 0; n < 60 * 60 && !g.drive.intro.done; n++) {
-      // hold the zoom while it moves; let go at each stop and press again after a pause
       const i = g.drive.intro
-      i.press(i.stop === null || (i.dwell > 1.2 && i.phase === 'zoom'))
       g.update(1 / 60)
-      if (i.cardStop !== null && stops[stops.length - 1] !== i.cardStop) stops.push(i.cardStop)
+      // the counter only ever goes down, and it never holds still
+      if (i.phase === 'zoom') {
+        const m = i.viewMeters
+        expect(m).toBeLessThan(last)
+        last = m
+      }
+      const c = i.card ? i.card.index : null
+      if (c !== null && cards[cards.length - 1] !== c) cards.push(c)
     }
-    expect(stops).toEqual([0, 1, 2])
+    expect(cards).toEqual([0, 1, 2])
     expect(g.drive.intro.phase).toBe('done')
     const t = g.forge.clock
     run(g, 1)
     expect(g.forge.clock).toBeGreaterThan(t)
+  })
+
+  it('the full dive runs about 23 s in all', () => {
+    const { g } = make()
+    let secs = 0
+    while (!g.drive.intro.done && secs < 60) {
+      g.update(1 / 60)
+      secs += 1 / 60
+    }
+    expect(secs).toBeGreaterThan(20)
+    expect(secs).toBeLessThan(26)
   })
 
   it('the forge waits during the intro', () => {
@@ -224,5 +240,145 @@ describe('the finale', () => {
     expect(g.drive.finale.glow).toBe(0)
     expect(g.result.get()).toBeNull()
     expect(g.drive.intro.done).toBe(true)
+  })
+})
+
+describe('the goal line and the first-run hints', () => {
+  it('the goal line starts with "find a neutron", and follows the atom', () => {
+    const { g } = play()
+    run(g, 0.2)
+    expect(g.goal.get().text).toBe('Next: find a neutron (touch it)')
+    g.bot.forgeNeon((f) => f.neutrons >= 1)
+    run(g, 0.2)
+    expect(g.goal.get().text).toMatch(/^Next: find /)
+    expect(g.goal.get().text).not.toBe('Next: find a neutron (touch it)')
+  })
+
+  it('the goal line is never blank before neon, at every stage of a clean run', () => {
+    const { g } = play()
+    for (const z of [2, 4, 6, 8]) {
+      g.bot.forgeNeon((f) => f.protons >= z)
+      run(g, 0.3)
+      expect(g.goal.get().text).not.toBe('')
+    }
+    g.bot.forgeNeon()
+    run(g, 0.3)
+    expect(g.goal.get().text).toBe('Neon is made: every orbital is full')
+  })
+
+  it('shows the first hint, "fly", once play begins, and ends it when Tardi has flown', () => {
+    const { g } = play()
+    run(g, 0.2)
+    expect(g.hintView.get()).toMatchObject({ id: 'fly', step: 1 })
+    g.keys.fwd = 1
+    run(g, 2)
+    g.keys.fwd = 0
+    run(g, 0.2)
+    expect(g.hintView.get()?.id).not.toBe('fly')
+  })
+
+  it('a hint that has been dismissed is remembered across games, and Restart does not count one on show as seen', () => {
+    const { g, save } = play()
+    run(g, 0.2)
+    g.reset()
+    g.update(1 / 60)
+    expect(save.hasSeen('matter-2:hint:fly')).toBe(false)
+    run(g, 0.2)
+    g.hints.dismiss()
+    expect(save.hasSeen('matter-2:hint:fly')).toBe(true)
+    const again = make(save).g
+    again.skipIntro()
+    run(again, 0.3)
+    expect(again.hintView.get()?.id).not.toBe('fly')
+  })
+
+  it('Reset progress brings the hints back', () => {
+    const { g, save } = play()
+    run(g, 0.2)
+    g.hints.dismiss()
+    save.resetProgress()
+    const again = make(save).g
+    again.skipIntro()
+    run(again, 0.3)
+    expect(again.hintView.get()?.id).toBe('fly')
+  })
+})
+
+describe('moving', () => {
+  it('W goes where the view looks, D to its right, Space up', () => {
+    const { g } = play()
+    run(g, 0.5)
+    const start = [...g.forge.tardi.pos]
+    g.follow.yaw = 0
+    g.follow.pitch = 0
+    g.keys.fwd = 1
+    run(g, 0.5)
+    g.keys.fwd = 0
+    const moved = g.forge.tardi.pos.map((v, i) => v - start[i])
+    // yaw 0 looks down -z
+    expect(moved[2]).toBeLessThan(-0.5)
+    expect(Math.abs(moved[0])).toBeLessThan(0.3)
+    const p1 = [...g.forge.tardi.pos]
+    g.keys.right = 1
+    run(g, 0.5)
+    g.keys.right = 0
+    expect(g.forge.tardi.pos[0] - p1[0]).toBeGreaterThan(0.5)
+    const p2 = [...g.forge.tardi.pos]
+    g.keys.up = 1
+    run(g, 0.5)
+    g.keys.up = 0
+    expect(g.forge.tardi.pos[1] - p2[1]).toBeGreaterThan(0.5)
+  })
+
+  it('forward follows the heading when the view turns', () => {
+    const { g } = play()
+    run(g, 0.5)
+    g.follow.yaw = -Math.PI / 2 // looks toward +x
+    g.follow.pitch = 0
+    const x0 = g.forge.tardi.pos[0]
+    g.keys.fwd = 1
+    run(g, 0.5)
+    g.keys.fwd = 0
+    expect(g.forge.tardi.pos[0] - x0).toBeGreaterThan(0.5)
+  })
+
+  it('the virtual stick: pushing up is forward, and letting go stops', () => {
+    const { g } = play()
+    run(g, 0.5)
+    g.follow.yaw = 0
+    g.follow.pitch = 0
+    g.stickStart(100, 400)
+    g.stickMove(100, 400 - 60)
+    expect(g.stick.y).toBeCloseTo(1, 6)
+    expect(g.stick.x).toBeCloseTo(0, 6)
+    const z0 = g.forge.tardi.pos[2]
+    run(g, 0.5)
+    expect(g.forge.tardi.pos[2]).toBeLessThan(z0 - 0.5)
+    g.stickEnd()
+    expect(g.stick).toMatchObject({ active: false, x: 0, y: 0 })
+  })
+
+  it('the stick has a dead zone, and its push never goes past 1', () => {
+    const { g } = play()
+    g.stickStart(100, 400)
+    g.stickMove(104, 400)
+    expect(g.stick.x).toBe(0)
+    g.stickMove(400, 400)
+    expect(g.stick.x).toBeCloseTo(1, 6)
+    expect(g.stick.kx - 100).toBeLessThanOrEqual(56 + 1e-6)
+  })
+
+  it('the up and down buttons move Tardi up and down', () => {
+    const { g } = play()
+    run(g, 0.5)
+    const y0 = g.forge.tardi.pos[1]
+    g.pad.up = true
+    run(g, 0.5)
+    g.pad.up = false
+    expect(g.forge.tardi.pos[1]).toBeGreaterThan(y0 + 0.5)
+    const y1 = g.forge.tardi.pos[1]
+    g.pad.down = true
+    run(g, 0.5)
+    expect(g.forge.tardi.pos[1]).toBeLessThan(y1 - 0.5)
   })
 })

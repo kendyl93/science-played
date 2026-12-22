@@ -1,18 +1,18 @@
 import * as THREE from 'three'
 import { GL, Look, addBeams, addCloud, addPoints, addSkyDome, createTardi, fogU, makeRng, pointsGeo, sstep, type Rng } from '../../look'
-import type { Orbit } from './orbit'
-import { framingDistance } from './orbit'
+import type { Follow, Frame } from './follow'
+import { viewFor } from './follow'
 import type { Forge, Particle } from './sim/forge'
 import { FORGE } from './sim/forge'
-import type { Projector } from './sim/pick'
+import type { Caster, Projector } from './sim/pick'
 import { color, DUST, FREE, GAIN, HAZE, HAZE_SHARE, NEON, PALETTE } from './palette'
-import { createIntroWorld, LAND } from './introScene'
+import { createIntroWorld, LAND, surge } from './introScene'
 import { ease, M_PER_UNIT, STOPS, type Intro } from './sim/intro'
 import type { Finale } from './sim/finale'
 import { DUST_SHARE, NUCLEON_R, ORBITAL_IDS, dustPoint, packNucleus, sampleOrbital, type OrbitalId, type Vec3 } from './sim/atom'
 
-/** the camera's vertical field of view; the Stage sets it on the camera */
-export const FOV = 38
+/** the camera's vertical field of view on a wide window; a narrow one gets a wider lens (`viewFor`), set on every resize */
+export const FOV = 40
 
 /** the three clouds that make one orbital: speckled dust, a few brighter grains, and the haze that gives it volume */
 export interface OrbitalView {
@@ -31,13 +31,17 @@ export interface Matter2World {
   resize(width: number, height: number, dpr: number): void
   /** where a world point lands on screen (CSS pixels, and its distance from the camera); null behind the camera */
   project: Projector
-  /** draw one frame: nucleus, electrons, Tardi, the far layer, then the camera from the orbit */
+  /** the ray through a screen point, for tapping an orbital's cloud */
+  cast: Caster
+  /** a world point in camera space (x right, y up, a point in front has z < 0), for the soft pointer */
+  toCamera: (p: Vec3) => Vec3
+  /** draw one frame: nucleus, electrons, Tardi, the far layer, then the camera from the follow view */
   update(dt: number): void
   readonly orbitals: Record<OrbitalId, OrbitalView>
   /** how many things the scene draws, for scripted checks */
   readonly objects: number
   /** what the post chain should do this frame: bloom (strength, radius, threshold) and the colour grade; the stage reads it */
-  readonly fx: { bloom: [number, number, number]; grade: [number, number, number] }
+  readonly fx: { bloom: [number, number, number]; grade: [number, number, number]; ripple: [number, number, number, number] }
   /** where the exit's gate is, in the world (null until the finale opens it) */
   readonly exit: Vec3 | null
   /** stop listening to the forge */
@@ -50,13 +54,28 @@ export interface Drive {
   finale: Finale
 }
 
+/** what the scene is given to draw and aim the camera from: the follow view, the rules, the intro and finale, what to frame, and the view's size (which the scene writes) */
+export interface WorldLink {
+  follow: Follow
+  forge: Forge
+  drive: Drive
+  frame: Frame
+  view: { w: number; h: number; tanH: number }
+}
+
 /** Tardi's body is built for a 0.8 scale; the atom is bigger than Matter 1's box */
 const TARDI_SCALE = 1.19
 /** in the zoom intro's world Tardi is a little smaller, and the fall starts this far above where play begins */
 const ZOOM_TARDI = 1.05
 const FALL_HEIGHT = 16
 /** the haze at the start of the fall: the amber of the cloud he lands in */
-const FALL_FOG = [0.17, 0.095, 0.03]
+const FALL_FOG = [0.1, 0.058, 0.02]
+/** the haze's density: the air is the same as under the old orbit camera, which sat much farther back */
+const FOG_SCALE = 1.25
+/** the electron's disc: its width in game units (a proton is 0.9 across in the nucleus) */
+const ELECTRON_D = 0.52
+/** the electron's disc is dimmer than its glow, so the white minus on it reads (a bright disc would fill the minus in) */
+const DISC = [1.0, 0.7, 0.26]
 /** the exit's gate: how far its ring reaches */
 const GATE_R = 1.9
 
@@ -68,9 +87,10 @@ const dirOn = (r: Rng): Vec3 => {
 /**
  * Builds the drawn world of Into the atom from the shared look: the carbon nucleus, the five orbitals as probability
  * dust, six electrons, an amber haze with light falling through, faint distant atoms and Tardi floating by a lobe.
- * The camera is driven here from the `Orbit`.
+ * The camera is driven here from the `Follow` view.
  */
-export function createMatter2World(opts: { small: boolean; reduced: boolean }, camera: THREE.PerspectiveCamera, orbit: Orbit, forge: Forge, drive: Drive): Matter2World {
+export function createMatter2World(opts: { small: boolean; reduced: boolean }, camera: THREE.PerspectiveCamera, link: WorldLink): Matter2World {
+  const { follow, forge, drive, frame: askFrame, view } = link
   const look = new Look(opts)
   const { small, reduced, RR, u: U } = look
   // `top` holds the forge's world (`root`), the zoom intro's world, Tardi, and the haze over the screen
@@ -227,7 +247,7 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
   add(free)
   const haloF = pointsGeo(FCAP), coreF = pointsGeo(FCAP), trailF = pointsGeo(FCAP * 4), pullF = pointsGeo(64)
   addPoints(root, haloF, look.pointsMat(0, 0), 4)
-  addPoints(root, coreF, look.pointsMat(2, 0), 8)
+  addPoints(root, coreF, look.pointsMat(4, 0), 8)
   addPoints(root, trailF, look.pointsMat(0, 0), 4)
   addPoints(root, pullF, look.pointsMat(0, 0), 8)
   // an alpha: two protons and two neutrons, stuck together at the corners of a tetrahedron
@@ -248,8 +268,10 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
   }
   const ECAP = 12
   let elec: Electron[] = []
-  const eG = pointsGeo(ECAP * 2)
-  addPoints(root, eG, look.pointsMat(2, 0), 7)
+  // each electron is a bright disc with a minus on it (a sprite that always faces the camera), in a soft halo
+  const eG = pointsGeo(ECAP), eH = pointsGeo(ECAP)
+  addPoints(root, eH, look.pointsMat(2, 0), 6)
+  addPoints(root, eG, look.pointsMat(4, 0), 7)
   /** where an electron that just arrived comes in from, per orbital */
   const arrive: Partial<Record<OrbitalId, Vec3>> = {}
   function syncElectrons() {
@@ -453,11 +475,12 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
   // ---- per frame ----
   const M4 = new THREE.Matrix4(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), Q0 = new THREE.Quaternion()
   let tm = 0, yaw = Math.PI, walk = 0, first = true, glowed = false
-  const view = { w: 1, h: 1 }
   let fogBase = P.fogDensity
-  const tanH = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
+  let baseFov = camera.fov
+  const frame: Frame = {}
+  let wasFalling = false
   const setAt = (mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, r: number) => mesh.setMatrixAt(i, M4.compose(V3.set(x, y, z), Q0, S3.set(r, r, r)))
-  const fxOut = { bloom: [...P.post.bloom] as [number, number, number], grade: [...P.post.grade] as [number, number, number] }
+  const fxOut = { bloom: [...P.post.bloom] as [number, number, number], grade: [...P.post.grade] as [number, number, number], ripple: [0, 0, 0.1, 0] as [number, number, number, number] }
   let objects = 0
   root.traverse((o) => {
     const r = o as THREE.Mesh
@@ -472,17 +495,38 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
     return [(V3.x * 0.5 + 0.5) * view.w, (-V3.y * 0.5 + 0.5) * view.h, depth]
   }
 
+  const unit = new THREE.Vector3()
+  const cast: Caster = (sx, sy) => {
+    unit.set((sx / view.w) * 2 - 1, -(sy / view.h) * 2 + 1, 0.5).unproject(camera)
+    const o = camera.position
+    unit.sub(o).normalize()
+    return { o: [o.x, o.y, o.z], d: [unit.x, unit.y, unit.z] }
+  }
+  const toCamera = (p: Vec3): Vec3 => {
+    V3.set(p[0], p[1], p[2]).applyMatrix4(camera.matrixWorldInverse)
+    return [V3.x, V3.y, V3.z]
+  }
+
   function resize(w: number, h: number, dpr: number) {
-    const aspect = w / h
+    const aspect = w / h, v = viewFor(aspect)
     view.w = w
     view.h = h
     camera.aspect = aspect
-    camera.fov = FOV
-    orbit.distance = framingDistance(aspect, FOV)
-    fogBase = (P.fogDensity * 32) / orbit.distance
+    camera.fov = baseFov = v.fov
+    follow.distance = v.distance
+    view.tanH = Math.tan(THREE.MathUtils.degToRad(v.fov / 2))
+    // the haze is a property of the air, not of how far back the camera sits
+    fogBase = P.fogDensity * FOG_SCALE
     fog.density = fogBase
     camera.updateProjectionMatrix()
-    U.uScale.value = (h * dpr) / (2 * tanH)
+    U.uScale.value = (h * dpr) / (2 * view.tanH)
+  }
+
+  /** the lens: the burst widens it for a moment; anything else leaves it at the window's own */
+  function setFov(f: number) {
+    if (Math.abs(camera.fov - f) < 1e-4) return
+    camera.fov = f
+    camera.updateProjectionMatrix()
   }
 
   /** write one halo/core entry, or a dark one when `a` is 0 */
@@ -578,10 +622,11 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
         }
         const s = sstep(0, 1, e.t), x = e.a[0] + (e.b[0] - e.a[0]) * s, y = e.a[1] + (e.b[1] - e.a[1]) * s, z = e.a[2] + (e.b[2] - e.a[2]) * s
         const fl = 0.6 + 0.4 * Math.sin(t * 13 + i * 5) * Math.sin(t * 7.3 + i * 2), born = 1 + 1.6 * Math.max(0, 1 - e.age / 0.7)
-        put(eG, i * 2, x, y, z, ec, 0.75 * (1 + 0.5 * Math.max(0, 1 - e.age / 0.5)), 0.8 + 0.2 * fl)
-        put(eG, i * 2 + 1, x, y, z, [ec[0] * 0.5, ec[1] * 0.5, ec[2] * 0.5], 2.6 * born, 0.4 * fl)
+        put(eG, i, x, y, z, DISC, ELECTRON_D * (1 + 0.5 * Math.max(0, 1 - e.age / 0.5)), 0.85 + 0.15 * fl)
+        put(eH, i, x, y, z, [ec[0] * 0.5, ec[1] * 0.5, ec[2] * 0.5], 2.6 * born, 0.25 * fl)
       })
-      flush(eG, elec.length * 2, ECAP * 2)
+      flush(eG, elec.length, ECAP)
+      flush(eH, elec.length, ECAP)
     }
 
     // free particles
@@ -591,9 +636,11 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
       for (const p of forge.particles) {
         if (pi >= FCAP) break
         const carried = p.state === 'carried', r = Math.hypot(p.pos[0], p.pos[1], p.pos[2])
-        const vis = sstep(FORGE.OUT_R, FORGE.OUT_R - 3.5, r) * (p.state === 'lost' ? 1 : sstep(0, 1, p.age))
         const bob = carried ? 1.5 + 0.08 * Math.sin(t * 3 + p.id) : 0
         const x = p.pos[0], y = p.pos[1] + bob, z = p.pos[2]
+        // one that drifts close to the camera shrinks and fades instead of filling the screen
+        const near = sstep(2.5, 8, Math.hypot(x - follow.pos[0], y - follow.pos[1], z - follow.pos[2]))
+        const vis = sstep(FORGE.OUT_R, FORGE.OUT_R - 3.5, r) * (p.state === 'lost' ? 1 : sstep(0, 1, p.age)) * (carried ? 1 : near)
         const lift = p.pulled ? 1.7 : 1
         if (p.kind === 'p' || p.kind === 'n') {
           setAt(free, fi, x, y, z, FREE_R * vis)
@@ -616,8 +663,8 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
             for (let k = 1; k <= 4 && ti < FCAP * 4; k++, ti++) put(trailF, ti, x - (p.vel[0] / sp) * k * 0.7, y - (p.vel[1] / sp) * k * 0.7, z - (p.vel[2] / sp) * k * 0.7, FREE.alpha, (1.9 - k * 0.3) * vis, (0.5 - k * 0.1) * vis)
           }
         } else {
-          put(haloF, pi, x, y, z, P.electron, 3 * vis, 0.45 * vis * lift)
-          put(coreF, pi, x, y, z, P.electron, 0.8 * vis, 0.95 * vis)
+          put(haloF, pi, x, y, z, P.electron, 2.6 * vis, 0.2 * vis * lift)
+          put(coreF, pi, x, y, z, DISC, ELECTRON_D * vis, 0.95 * vis)
         }
         pi++
         // dots stream along the pull, toward Tardi
@@ -703,38 +750,49 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
     // ---- the camera, the fog, the haze over the screen ----
     let veilAmt = 0
     if (inZoom) {
+      wasFalling = false
       const fr = introWorld.update(intro.pv, phase === 'fall' ? intro.u : 0, dt, camera, camera.aspect)
+      // the burst into the cloud punches the lens wide for a moment
+      setFov(baseFov * (1 + fr.punch))
+      fxOut.ripple[0] = fr.ripple[0]
+      fxOut.ripple[1] = fr.ripple[1]
+      fxOut.ripple[2] = fr.ripple[2]
+      fxOut.ripple[3] = fr.ripple[3]
       fog.color.copy(fr.fogCol)
       fog.density = fr.fogDensity
       U.uWash.value = fr.wash
       U.uWashCol.value.copy(fr.washCol)
       veilAmt = fr.veil
       veilMat.uniforms.uCol.value.copy(fr.veilCol)
-      if (phase === 'fall') intro.fallView = STOPS[2].view * (1 - 0.8 * sstep(0, LAND, intro.u))
+      if (phase === 'fall') intro.fallView = STOPS[2].view * (1 - 0.82 * surge(intro.u / LAND))
     } else {
+      setFov(baseFov)
+      fxOut.ripple[0] = 0
       const s = falling ? ease(u2) : 1, k = 1 - s
-      // the fall: the camera starts higher and farther back, then settles into play's own view
-      const d0 = orbit.distance, e0 = orbit.elevation, y0 = orbit.target[1]
+      // the follow view trails Tardi; in the fall it starts higher and farther back, looking down at the nucleus, and settles into play's own view
+      Object.assign(frame, askFrame)
       if (falling) {
-        orbit.distance = d0 * (1 + 0.55 * k)
-        orbit.elevation = e0 + 0.55 * k
-        orbit.target[1] = y0 + 7 * k
+        if (!wasFalling) follow.snap()
+        frame.stretch = 1 + 0.5 * k
+        frame.rise = 5 * k
+        frame.aim = [0, 0, 0]
+        frame.w = 0
+      } else {
+        frame.stretch = 1
+        frame.rise = 0
       }
-      orbit.place(camera)
-      if (falling) {
-        intro.fallView = 2 * tanH * Math.min(1, camera.aspect) * orbit.distance * M_PER_UNIT
-        orbit.distance = d0
-        orbit.elevation = e0
-        orbit.target[1] = y0
-      }
+      wasFalling = falling
+      follow.update(dt, [px, py, pz], frame)
+      follow.place(camera)
+      if (falling) intro.fallView = 2 * view.tanH * Math.min(1, camera.aspect) * Math.hypot(camera.position.x - px, camera.position.y - py, camera.position.z - pz) * M_PER_UNIT
       const fc = mixC(P.fog, NEON.fog, glow)
       if (falling) mixC(FALL_FOG, P.fog, s).forEach((v, i) => (fc[i] = v))
       fog.color.setRGB(fc[0], fc[1], fc[2])
-      fog.density = fogBase * (1 + 2.4 * k * k * k) * (1 + 0.8 * glow)
+      fog.density = fogBase * (1 + 1.1 * k * k * k) * (1 + 0.8 * glow)
       U.uWash.value = glow * 0.8
       U.uWashCol.value.setRGB(NEON.light[0] * 0.7, NEON.light[1] * 0.7, NEON.light[2] * 0.7)
       if (falling) {
-        veilAmt = 0.97 * (1 - sstep(0, 0.3, u2))
+        veilAmt = 0.8 * (1 - sstep(0, 0.06, u2))
         veilMat.uniforms.uCol.value.setRGB(0.7, 0.42, 0.14)
       }
     }
@@ -781,6 +839,8 @@ export function createMatter2World(opts: { small: boolean; reduced: boolean }, c
     },
     resize,
     project,
+    cast,
+    toCamera,
     update,
     orbitals,
     objects,

@@ -3,7 +3,7 @@ import { makeRng } from '../../../look/util'
 import { ORBITAL_IDS, type OrbitalId, type Vec3 } from './atom'
 import { Bot } from './bot'
 import { ELEMENTS, elementOf, starsFor } from './elements'
-import { FORGE, Forge, orbitalAt, orbitalAnchors, orbitalScore, type ForgeEvent, type Kind } from './forge'
+import { FORGE, Forge, TARDI_LEN, orbitalAt, orbitalAnchors, orbitalScore, type ForgeEvent, type Kind } from './forge'
 import { flyTo, pickAt, type Projector } from './pick'
 
 const DT = 1 / 60
@@ -96,14 +96,103 @@ describe('the atom at the start', () => {
     expect(count(f, 'e')).toBe(2)
   })
 
-  it('keeps its free particles inside the view as they drift in, and aims them at the atom', () => {
+  it('the first particles appear 5 to 12 from Tardi, so some are in sight at the start', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const f = mk(seed)
+      for (const p of f.particles) {
+        const d = Math.hypot(p.pos[0] - f.tardi.pos[0], p.pos[1] - f.tardi.pos[1], p.pos[2] - f.tardi.pos[2])
+        expect(d).toBeGreaterThanOrEqual(5 - 1e-9)
+        expect(d).toBeLessThanOrEqual(12 + 1e-9)
+      }
+    }
+  })
+
+  it('a new particle appears in the outer cloud and the void beyond, at least SPAWN_AWAY from Tardi', () => {
     const f = mk(9)
     f.particles.length = 0
-    for (let i = 0; i < 40; i++) {
-      const p = f.spawnDrifter('p')
-      expect(Math.hypot(...p.pos)).toBeCloseTo(FORGE.SPAWN_R, 3)
-      expect(Math.hypot(...p.pos) + 0.1).toBeGreaterThan(Math.hypot(p.pos[0] + p.vel[0] * 3, p.pos[1] + p.vel[1] * 3, p.pos[2] + p.vel[2] * 3))
+    for (let i = 0; i < 60; i++) {
+      const p = f.spawnDrifter(i % 2 ? 'p' : 'n')
+      const r = Math.hypot(...p.pos)
+      expect(r).toBeGreaterThanOrEqual(FORGE.WANDER_MIN)
+      expect(r).toBeLessThanOrEqual(FORGE.WANDER_MAX)
+      expect(Math.hypot(p.pos[0] - f.tardi.pos[0], p.pos[1] - f.tardi.pos[1], p.pos[2] - f.tardi.pos[2])).toBeGreaterThanOrEqual(FORGE.SPAWN_AWAY - 1e-9)
+      expect(p.wander).toBe(true)
     }
+  })
+})
+
+describe('the supply wanders, and has to be found', () => {
+  const radius = (p: { pos: Vec3 }) => Math.hypot(...p.pos)
+
+  it('free particles stay in the outer cloud and the void beyond it for two minutes, whatever the seed, and never drift in to the nucleus', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const f = mk(seed)
+      f.tardi.pos = [0, 0, FORGE.MAX_R] // out of the way: nothing is pulled
+      let lo = Infinity, hi = 0
+      for (let i = 0; i < 120 / DT; i++) {
+        f.step(DT)
+        for (const p of f.particles) if (p.state === 'drift') (lo = Math.min(lo, radius(p)), (hi = Math.max(hi, radius(p))))
+      }
+      expect(lo).toBeGreaterThan(FORGE.NUC_ZONE + 3)
+      expect(lo).toBeGreaterThan(FORGE.WANDER_MIN - 2)
+      expect(hi).toBeLessThan(FORGE.WANDER_MAX + 1.5)
+    }
+  })
+
+  it('does not drift toward the nucleus: the mean radius does not shrink over a minute', () => {
+    const f = mk(4)
+    f.tardi.pos = [0, 0, FORGE.MAX_R]
+    const mean = () => f.particles.filter((p) => p.state === 'drift').reduce((a, p) => a + radius(p), 0) / f.particles.length
+    const first = mean()
+    run(f, 60)
+    expect(mean()).toBeGreaterThan(first - 2)
+  })
+
+  it('no camping: Tardi parked at the nucleus pulls nothing in, with either charge, for a minute', () => {
+    for (const setting of ['minus', 'plus'] as const) {
+      const f = mk(5)
+      f.tardi.pos = [FORGE.NUC_STOP, 0, 0]
+      f.setSetting(setting)
+      for (let i = 0; i < 60 / DT; i++) {
+        f.step(DT)
+        f.setSetting(setting)
+        expect(f.tardi.carry).toBeNull()
+        expect(f.particles.some((p) => p.pulled)).toBe(false)
+      }
+    }
+  })
+
+  it('the pull reaches only 2.5 Tardi-lengths', () => {
+    expect(FORGE.PULL_R).toBeCloseTo(2.5 * TARDI_LEN, 9)
+    expect(FORGE.PULL_R).toBeGreaterThanOrEqual(2 * TARDI_LEN)
+    expect(FORGE.PULL_R).toBeLessThanOrEqual(3 * TARDI_LEN)
+  })
+
+  it('never dead-ends: whatever the atom still needs is in play within a second, all through a long run of wandering', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      const f = mk(seed)
+      f.tardi.pos = [0, 0, FORGE.MAX_R]
+      const short = { p: 0, n: 0, e: 0, a: 0 }
+      let worst = 0
+      for (let i = 0; i < 120 / DT; i++) {
+        f.step(DT)
+        const want = f.targets()
+        for (const k of ['p', 'n', 'e', 'a'] as Kind[]) {
+          short[k] = count(f, k) < want[k] ? short[k] + DT : 0
+          worst = Math.max(worst, short[k])
+        }
+      }
+      expect(worst).toBeLessThan(1)
+    }
+  })
+
+  it('an alpha wanders faster than the rest', () => {
+    const f = bare()
+    f.autoSupply = false
+    const a = f.spawnDrifter('a'), n = f.spawnDrifter('n')
+    f.tardi.pos = [0, 0, FORGE.MAX_R]
+    run(f, 5)
+    expect(Math.hypot(...a.vel)).toBeGreaterThan(Math.hypot(...n.vel))
   })
 })
 
@@ -132,7 +221,7 @@ describe('charge flip and tun', () => {
   it('at – pulls protons and alphas in range, not electrons or neutrons', () => {
     const f = bare()
     f.tardi.pos = [0, 6, 0]
-    const ps = (['p', 'a', 'e', 'n'] as Kind[]).map((k) => f.spawn(k, [4, 6, 0]))
+    const ps = (['p', 'a', 'e', 'n'] as Kind[]).map((k) => f.spawn(k, [2.5, 6, 0]))
     f.setSetting('minus')
     run(f, 0.2)
     expect(ps.map((p) => p.pulled)).toEqual([true, true, false, false])
@@ -141,7 +230,7 @@ describe('charge flip and tun', () => {
   it('at + pulls electrons only', () => {
     const f = bare()
     f.tardi.pos = [0, 6, 0]
-    const ps = (['p', 'a', 'e', 'n'] as Kind[]).map((k) => f.spawn(k, [4, 6, 0]))
+    const ps = (['p', 'a', 'e', 'n'] as Kind[]).map((k) => f.spawn(k, [2.5, 6, 0]))
     f.setSetting('plus')
     run(f, 0.2)
     expect(ps.map((p) => p.pulled)).toEqual([false, false, true, false])
@@ -159,7 +248,7 @@ describe('charge flip and tun', () => {
   it('catches a pulled particle when it arrives, and then holds just that one', () => {
     const f = bare()
     f.tardi.pos = [0, 6, 0]
-    const p = f.spawn('p', [6, 6, 0]), q = f.spawn('p', [-6, 6, 0])
+    const p = f.spawn('p', [3, 6, 0]), q = f.spawn('p', [-3, 6, 0])
     const ev = events(f)
     f.setSetting('minus')
     run(f, 4)
@@ -726,5 +815,32 @@ describe('tapping', () => {
     expect(flyTo(f, pickAt(f, project, 400, 300))).toBe(true)
     run(f, 4)
     expect(f.neutrons).toBe(1)
+  })
+})
+
+describe('tapping, with a camera to cast a ray from', () => {
+  // a camera 30 units off along +z, looking at the nucleus
+  const project: Projector = (p) => [400 + p[0] * 20, 300 - p[1] * 20, 30 - p[2]]
+  const cast = (sx: number, sy: number) => ({ o: [(sx - 400) / 20, -(sy - 300) / 20, 30] as Vec3, d: [0, 0, -1] as Vec3 })
+
+  it('the whole of an orbital is tappable, not only its anchors', () => {
+    const f = bare()
+    // a point inside the 2s shell, far from any anchor's screen spot
+    const pick = pickAt(f, project, 400 + 7.1 * 20, 300 + 6.6 * 20, 34, cast)
+    expect(pick).toMatchObject({ type: 'orbital' })
+    if (pick?.type === 'orbital') expect(orbitalAt(pick.pos)).not.toBeNull()
+  })
+
+  it('a particle still wins over an orbital, and the nucleus over an orbital', () => {
+    const f = bare()
+    const p = f.spawn('n', [9.7, 0, 0])
+    expect(pickAt(f, project, 400 + 9.7 * 20, 300, 34, cast)).toEqual({ type: 'particle', id: p.id })
+    p.state = 'lost'
+    expect(pickAt(f, project, 401, 301, 34, cast)).toEqual({ type: 'nucleus' })
+  })
+
+  it('empty space far from every orbital is still nothing', () => {
+    const f = bare()
+    expect(pickAt(f, project, 400 + 17 * 20, 300 - 17 * 20, 34, cast)).toBeNull()
   })
 })

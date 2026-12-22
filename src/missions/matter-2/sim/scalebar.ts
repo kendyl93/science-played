@@ -41,3 +41,26 @@ export function scaleBar(viewMeters: number, viewPx: number, maxPx = 180): Scale
   // the round lengths are at most 2.5 times apart, so the bar is never narrower than maxPx / 2.5 (72 px by default)
   return { meters, px: meters / perPx, label: formatMeters(meters) }
 }
+
+/** the units the counter reads in, largest first */
+const UNITS: readonly [number, string][] = [[1, 'm'], [1e-3, 'mm'], [1e-6, 'µm'], [1e-9, 'nm'], [1e-12, 'pm']]
+
+/**
+ * The counter of the dive: the width of the view as a number and a unit, with three figures that run as the dive goes in
+ * ("812 µm", "64.2 nm", "162 pm"). Below a picometre it keeps reading in pm.
+ */
+export function counterText(meters: number): { num: string; unit: string } {
+  const [scale, unit] = UNITS.find(([s]) => meters >= s * 0.9995) ?? UNITS[UNITS.length - 1]
+  const v = meters / scale
+  return { num: v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2), unit }
+}
+
+/** the powers of ten the counter's ruler marks: log10 of the metres, and what they are called */
+export const DECADES: readonly { log: number; label: string }[] = [
+  { log: -3, label: '1 mm' },
+  { log: -6, label: '1 µm' },
+  { log: -9, label: '1 nm' },
+  { log: -10, label: '100 pm' },
+]
+/** where on the ruler (0 at 1 mm, 1 at 100 pm) a view of this many metres sits */
+export const rulerAt = (meters: number) => Math.min(1, Math.max(0, (-3 - Math.log10(meters)) / 7))

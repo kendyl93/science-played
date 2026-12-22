@@ -44,7 +44,7 @@ export function Stage(props: StageProps) {
 function World({ game, small, reduced, onReady }: StageProps) {
   const { gl, scene, camera, size } = useThree()
   const dpr = useThree((s) => s.viewport.dpr)
-  const world = useMemo(() => createMatter2World({ small, reduced }, camera as THREE.PerspectiveCamera, game.orbit, game.forge, game.drive), [camera, game, small, reduced])
+  const world = useMemo(() => createMatter2World({ small, reduced }, camera as THREE.PerspectiveCamera, { follow: game.follow, forge: game.forge, drive: game.drive, frame: game.frame, view: game.view }), [camera, game, small, reduced])
   const post = useMemo(() => createPost(gl, scene, camera, { small, ...PALETTE.post }), [gl, scene, camera, small])
 
   useEffect(() => {
@@ -52,6 +52,8 @@ function World({ game, small, reduced, onReady }: StageProps) {
     scene.fog = world.fog
     game.stats.objects = world.objects
     game.project = world.project
+    game.cast = world.cast
+    game.toCamera = world.toCamera
     return () => {
       scene.remove(world.root)
       scene.fog = null
@@ -67,74 +69,82 @@ function World({ game, small, reduced, onReady }: StageProps) {
     game.stats.dpr = dpr
   }, [world, post, game, size.width, size.height, dpr])
 
-  // drag, on a mouse or a finger, orbits the camera. One pointer at a time; a second finger is ignored.
-  // A press that barely moves and lets go quickly is a tap, not a drag: it sends Tardi to whatever is under it.
-  // During the zoom intro the same canvas takes a scroll or a two-finger pinch as the zoom; on the 3 s version a tap skips it.
+  // Looking, flying and tapping share the canvas. A drag with a mouse, or on the right half of a touch screen, turns the view;
+  // on the left half of a touch screen it is the joystick. A press that barely moves and lets go quickly is a tap, never a drag
+  // (the view does not turn until the pointer has moved past TAP_MOVE): it sends Tardi to whatever is under it.
+  // The wheel brings the camera closer or sends it back. The intro takes no input but a tap, which skips the 3 s version.
   useEffect(() => {
     const el = gl.domElement
-    let id = -1, lx = 0, ly = 0, lt = 0, sx = 0, sy = 0, st = 0, moved = 0
-    const fingers = new Map<number, [number, number]>()
-    let span = 0
-    const spread = () => {
-      const [a, b] = [...fingers.values()]
-      return Math.hypot(a[0] - b[0], a[1] - b[1])
+    interface Press {
+      role: 'look' | 'stick'
+      sx: number
+      sy: number
+      lx: number
+      ly: number
+      st: number
+      moved: number
+      /** the drag has started: it moved past the tap's reach */
+      drag: boolean
     }
-    const intro = () => game.drive.intro
+    const presses = new Map<number, Press>()
+    const taken = (role: Press['role']) => [...presses.values()].some((p) => p.role === role)
+    const pos = (e: PointerEvent): [number, number] => {
+      const r = el.getBoundingClientRect()
+      return [e.clientX - r.left, e.clientY - r.top]
+    }
     const wheel = (e: WheelEvent) => {
-      if (intro().done) return
+      if (!game.drive.intro.done) return
       e.preventDefault()
-      // a wheel notch is about 100 px of delta: ten notches cross one segment. The zoom never goes back.
-      intro().nudge(Math.abs(e.deltaY) / 1000)
+      game.follow.zoom(e.deltaY)
     }
-    const introDown = (e: PointerEvent) => {
-      if (intro().mode === 'short') return void game.skipIntro()
-      fingers.set(e.pointerId, [e.clientX, e.clientY])
-      if (fingers.size === 2) span = spread()
-    }
-    const introMove = (e: PointerEvent) => {
-      if (!fingers.has(e.pointerId)) return
-      fingers.set(e.pointerId, [e.clientX, e.clientY])
-      if (fingers.size === 2) {
-        const now = spread()
-        intro().nudge(Math.abs(now - span) / 320)
-        span = now
-      }
-    }
-    const introUp = (e: PointerEvent) => void fingers.delete(e.pointerId)
     const down = (e: PointerEvent) => {
-      if (!intro().done) return introDown(e)
-      if (id !== -1 || (e.pointerType === 'mouse' && e.button !== 0)) return
-      id = e.pointerId
-      lx = sx = e.clientX
-      ly = sy = e.clientY
-      lt = st = e.timeStamp
-      moved = 0
+      if (!game.drive.intro.done) {
+        if (game.drive.intro.mode === 'short') game.skipIntro()
+        return
+      }
+      if (presses.has(e.pointerId) || (e.pointerType === 'mouse' && e.button !== 0)) return
+      const [x, y] = pos(e)
+      const role: Press['role'] = e.pointerType === 'touch' && x < el.clientWidth / 2 ? 'stick' : 'look'
+      // one finger for each job: a second finger on the same half is ignored
+      if (taken(role) || (e.pointerType === 'mouse' && presses.size)) return
+      presses.set(e.pointerId, { role, sx: x, sy: y, lx: x, ly: y, st: e.timeStamp, moved: 0, drag: false })
       try {
-        el.setPointerCapture(id)
+        el.setPointerCapture(e.pointerId)
       } catch {
         /* a synthetic event has no active pointer to capture; the drag still works while it stays over the canvas */
       }
-      el.style.cursor = 'grabbing'
-      game.orbit.begin()
+      if (role === 'look') el.style.cursor = 'grabbing'
     }
     const move = (e: PointerEvent) => {
-      if (!intro().done) return introMove(e)
-      if (e.pointerId !== id) return
-      moved = Math.max(moved, Math.hypot(e.clientX - sx, e.clientY - sy))
-      game.orbit.drag(e.clientX - lx, e.clientY - ly, (e.timeStamp - lt) / 1000, el.clientHeight)
-      lx = e.clientX
-      ly = e.clientY
-      lt = e.timeStamp
+      const p = presses.get(e.pointerId)
+      if (!p) return
+      const [x, y] = pos(e)
+      p.moved = Math.max(p.moved, Math.hypot(x - p.sx, y - p.sy))
+      if (!p.drag) {
+        if (p.moved < TAP_MOVE) return
+        // the drag starts here: from this point on, not from where the finger came down, so the view does not jump
+        p.drag = true
+        p.lx = x
+        p.ly = y
+        if (p.role === 'look') game.follow.begin()
+        else game.stickStart(p.sx, p.sy)
+      }
+      if (p.role === 'look') game.follow.drag(x - p.lx, y - p.ly, el.clientHeight)
+      else game.stickMove(x, y)
+      p.lx = x
+      p.ly = y
     }
     const up = (e: PointerEvent) => {
-      introUp(e)
-      if (e.pointerId !== id) return
-      id = -1
-      el.style.cursor = 'grab'
-      game.orbit.end()
-      if (e.type === 'pointerup' && moved < TAP_MOVE && e.timeStamp - st < TAP_MS) {
-        const r = el.getBoundingClientRect()
-        game.tap(e.clientX - r.left, e.clientY - r.top)
+      const p = presses.get(e.pointerId)
+      if (!p) return
+      presses.delete(e.pointerId)
+      if (p.role === 'look') {
+        el.style.cursor = 'grab'
+        if (p.drag) game.follow.end()
+      } else if (p.drag) game.stickEnd()
+      if (e.type === 'pointerup' && !p.drag && p.moved < TAP_MOVE && e.timeStamp - p.st < TAP_MS) {
+        const [x, y] = pos(e)
+        game.tap(x, y)
       }
     }
     el.addEventListener('pointerdown', down)
@@ -148,7 +158,8 @@ function World({ game, small, reduced, onReady }: StageProps) {
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)
       el.removeEventListener('pointercancel', up)
-      if (id !== -1) game.orbit.end()
+      if ([...presses.values()].some((p) => p.role === 'look' && p.drag)) game.follow.end()
+      game.stickEnd()
     }
   }, [gl, game])
 
@@ -161,6 +172,7 @@ function World({ game, small, reduced, onReady }: StageProps) {
     post.setTime(world.time)
     post.setBloom(...world.fx.bloom)
     post.setGrade(...world.fx.grade)
+    post.setRipple(...world.fx.ripple)
     gl.info.reset()
     post.render()
     game.afterDraw()

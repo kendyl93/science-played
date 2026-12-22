@@ -7,6 +7,7 @@ import type { CardView } from '../sim/cards'
 import { ORBITAL_LABEL } from '../sim/elements'
 import type { MomentView, Nucleus } from '../sim/moments'
 import { FINALE_CARD } from '../texts'
+import { Electrons } from './Electrons'
 
 /** a nucleus drawn flat: each nucleon a shaded ball, the far ones first. The same packing the scene draws. */
 function NucleusPic({ nuc, extent }: { nuc: Nucleus; extent: number }) {
@@ -103,7 +104,7 @@ function FinaleBody({ game }: { game: Matter2Game }) {
       <div className="orbs" aria-label="every orbital full">
         {(['s1', 's2', 'px', 'py', 'pz'] as const).map((id) => (
           <i key={id} className={h.orbitals[id] >= 2 ? 'full' : ''}>
-            {ORBITAL_LABEL[id]} <span>{'●'.repeat(h.orbitals[id])}</span>
+            {ORBITAL_LABEL[id]} <Electrons n={h.orbitals[id]} />
           </i>
         ))}
       </div>

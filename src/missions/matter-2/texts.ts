@@ -1,4 +1,5 @@
 import type { BounceKind, HitKind, Kind } from './sim/forge'
+import type { HintId } from './sim/hints'
 
 /** The one sentence on why, for each kind of bounce: a card the first time it happens, a chip after that. */
 export const BOUNCES: Record<BounceKind, { title: string; why: string; chip: string }> = {
@@ -48,8 +49,15 @@ export const HINTS = {
   'wrong-place': (k: Kind) => (k === 'e' ? 'Electrons go into an orbital, not the nucleus. Tap a glowing orbital.' : 'Protons, neutrons and alphas go into the nucleus, not an orbital. Tap the nucleus.'),
 }
 
-export const WELCOME =
-  'Forge neon: 10 protons, 10 neutrons, 10 electrons. Tap a particle to fly to it. Charge – ({Q}) pulls protons, charge + ({E}) pulls electrons; neutrons are caught by touch. Then tap the nucleus or an orbital.'
+export const WELCOME = 'Forge neon: 10 protons, 10 neutrons, 10 electrons.'
+
+/** The four first-run hints, for a keyboard and for a touch screen. */
+export const HINT_TEXT: Record<HintId, [keys: string, touch: string]> = {
+  fly: ['Fly with WASD or the arrow keys. Space goes up, Shift goes down. Drag to look around.', 'Drag under your left thumb to fly, drag on the right to look around, and use ▲ ▼ to go up and down.'],
+  charge: ['Flip your charge to catch: – ({Q}) pulls protons and alphas, + ({E}) pulls electrons. Neutrons need only a touch.', 'Flip your charge to catch: – pulls protons and alphas, + pulls electrons. Neutrons need only a touch.'],
+  nucleus: ['Bring it to the nucleus and let go ({R}), or tap the nucleus.', 'Bring it to the nucleus and tap Release, or tap the nucleus.'],
+  orbital: ['Fly into a glowing orbital and let go ({R}), or tap the orbital.', 'Fly into a glowing orbital and tap Release, or tap the orbital.'],
+}
 
 export const LOCKED = {
   tun: 'Charge and tun lock each other out: turn the charge off to curl up.',

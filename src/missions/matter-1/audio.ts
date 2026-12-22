@@ -60,6 +60,24 @@ export class Sound {
     if (this.ac && this.humG) this.humG.gain.value += (level * 0.07 - this.humG.gain.value) * 0.04
   }
 
+  /** The burst into the electron cloud at the end of Matter 2's dive: a rush of air that sweeps up, and a low thump under it. */
+  whoosh() {
+    const ac = this.ac
+    if (!ac || this.muted) return
+    const t = ac.currentTime, s = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain()
+    s.buffer = this.noiseBuf
+    bp.type = 'bandpass'
+    bp.Q.value = 0.9
+    bp.frequency.setValueAtTime(260, t)
+    bp.frequency.exponentialRampToValueAtTime(5200, t + 0.7)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.32, t + 0.45)
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.5)
+    s.connect(bp).connect(g).connect(this.master)
+    s.start(t, Math.random(), 1.6)
+    this.tone(95, 0.9, 'sine', 0.22, 0.4, 0.35)
+  }
+
   toggleMute() {
     this.init()
     this.muted = !this.muted

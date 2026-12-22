@@ -32,7 +32,7 @@ export interface CloudOptions {
   size: [number, number]
   alpha: [number, number]
   /** see `Look.pointsMat` */
-  shape: 0 | 1 | 2 | 3
+  shape: 0 | 1 | 2 | 3 | 4
   mode: 0 | 1 | 2 | 3 | 4 | 5
   order?: number
 }
@@ -107,16 +107,26 @@ export function pointsMat(u: LookUniforms, shape: number, mode = 0) {
     varying vec3 vCol; varying float vA;
     void main(){
       float r=length(gl_PointCoord*2.-1.); if(r>1.) discard;
+      vec3 tint=vCol;
       #if SHAPE==0
         float a=exp(-r*r*5.)*(1.-r);
       #elif SHAPE==1
         float a=smoothstep(1.,.8,r)*(.65+.35*smoothstep(.5,.95,r));
       #elif SHAPE==3
         float a=1.-smoothstep(.35,1.,r);
+      #elif SHAPE==4
+        // an electron: a gold disc with a hot white minus on it (a proton has its plus), on a sprite that always faces the camera.
+        // The disc stays dim and the minus bright: a minus cut out of a bright disc fills in with its own bloom and halo.
+        vec2 q=gl_PointCoord*2.-1.;
+        float disc=1.-smoothstep(.8,.98,r);
+        float bar=(1.-smoothstep(.24,.34,abs(q.y)))*(1.-smoothstep(.6,.7,abs(q.x)));
+        float a=disc*(.36+.1*(1.-r)+.7*bar);
+        // the minus is white-hot on an amber disc: it reads by colour as well as by brightness, even after bloom
+        tint=mix(vCol,vec3(1.5,1.42,1.25),bar);
       #else
         float a=(exp(-r*r*16.)+exp(-r*r*3.5)*.2)*(1.-r)*(1.-r);
       #endif
-      gl_FragColor=vec4(vCol*a*vA,1.);
+      gl_FragColor=vec4(tint*a*vA,1.);
     }`,
   })
 }

@@ -9,7 +9,7 @@ import { Labels } from './ui/Labels'
 import { WinDialog } from './ui/WinDialog'
 
 /**
- * Matter, mission 2: Into the atom. The forge rules and the orbiting camera are plain TypeScript (`sim/`, `orbit.ts`,
+ * Matter, mission 2: Into the atom. The forge rules and the follow camera are plain TypeScript (`sim/`, `follow.ts`,
  * `game.ts`) driven from the render loop; this component wires the 3D stage, the keys and the React overlays to it.
  */
 export function Matter2() {
@@ -28,14 +28,14 @@ export function Matter2() {
     return () => void (document.title = title)
   }, [])
 
-  // keyboard: WASD (or the arrows) fly relative to the camera, R and F rise and sink, Q and E flip the charge, T curls into a tun, Space lets go
+  // keyboard: WASD or the arrows fly along the view, Space rises and Shift sinks, Q and E flip the charge, T curls into a tun, R lets go
   useEffect(() => {
     const down = new Set<string>()
     const sync = () => {
       const k = game.keys
       k.fwd = (down.has('w') || down.has('arrowup') ? 1 : 0) - (down.has('s') || down.has('arrowdown') ? 1 : 0)
       k.right = (down.has('d') || down.has('arrowright') ? 1 : 0) - (down.has('a') || down.has('arrowleft') ? 1 : 0)
-      k.up = (down.has('r') ? 1 : 0) - (down.has('f') ? 1 : 0)
+      k.up = (down.has(' ') ? 1 : 0) - (down.has('shift') ? 1 : 0)
     }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -43,20 +43,19 @@ export function Matter2() {
       if (t?.closest?.('dialog')) return
       const key = e.key.toLowerCase()
       game.sound.init()
-      const zoom = game.drive.intro
-      if (!zoom.done) {
-        // the zoom intro: Space, Enter, W, the up arrow or + zoom in while held; any key skips the 3 s version
+      const dive = game.drive.intro
+      if (!dive.done) {
+        // the intro plays by itself: any key skips the 3 s version, Escape skips the first run's
         if (t?.tagName === 'BUTTON' && (key === ' ' || key === 'enter')) return
-        if (zoom.mode === 'short') game.skipIntro()
-        else if (key === ' ' || key === 'enter' || key === 'w' || key === 'arrowup' || key === '+' || key === '=') zoom.press(true)
+        if (dive.mode === 'short' || key === 'escape') game.skipIntro()
         else return
         e.preventDefault()
         return
       }
+      // a keyboard user who tabbed to a button presses it with Space or Enter; a click leaves no focus behind (see the HUD)
       if (t?.tagName === 'BUTTON' && (key === ' ' || key === 'enter')) return
-      if ('wasdrf'.includes(key) && key.length === 1) down.add(key)
-      else if (key.startsWith('arrow')) down.add(key)
-      else if (key === 'q' || key === 'e' || key === 't' || key === ' ') {
+      if (key === 'shift' || ('wasd'.includes(key) && key.length === 1) || key === ' ' || key.startsWith('arrow')) down.add(key)
+      else if (key === 'q' || key === 'e' || key === 't' || key === 'r') {
         if (!e.repeat) {
           if (key === 'q') game.toggle('minus')
           else if (key === 'e') game.toggle('plus')
@@ -68,13 +67,11 @@ export function Matter2() {
       sync()
     }
     const onKeyUp = (e: KeyboardEvent) => {
-      game.drive.intro.press(false)
       down.delete(e.key.toLowerCase())
       sync()
     }
     const onPointerDown = () => game.sound.init()
     const onBlur = () => {
-      game.drive.intro.press(false)
       down.clear()
       game.releaseKeys()
     }

@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../../../lib/store'
 import type { Matter2Game } from '../game'
 import { Cards } from './Cards'
+import { GoalLine, HintCard, Pointer } from './Guide'
+import { Pad } from './Pad'
 import { GOAL } from '../sim/elements'
 
 type Props = { game: Matter2Game }
@@ -38,9 +40,9 @@ function Readout({ game }: Props) {
         <span className="st" title="Three stars for 0 to 2 slips, two for up to 10">{h.stars}</span>
       </div>
       <ul className="cnt">
-        <li className="p"><i /><b>{h.protons}</b><em>/{GOAL.protons}</em> <span>protons</span></li>
+        <li className="p"><i>+</i><b>{h.protons}</b><em>/{GOAL.protons}</em> <span>protons</span></li>
         <li className="n"><i /><b>{h.neutrons}</b><em>/{GOAL.neutrons}</em> <span>neutrons</span></li>
-        <li className="e"><i /><b>{h.electrons}</b><em>/{GOAL.electrons}</em> <span>electrons</span></li>
+        <li className="e"><i>–</i><b>{h.electrons}</b><em>/{GOAL.electrons}</em> <span>electrons</span></li>
       </ul>
       <div className="states">
         <span className={'pill ch ' + h.setting}>
@@ -118,7 +120,7 @@ function Controls({ game }: Props) {
       {h.carry && (
         <button className="drop" onClick={() => game.release()}>
           <b>Release</b>
-          {keys && <small>Space</small>}
+          {keys && <small>R</small>}
         </button>
       )}
     </div>
@@ -132,11 +134,19 @@ export function Hud({ game }: Props) {
     addEventListener('keydown', dismiss, true)
     return () => removeEventListener('keydown', dismiss, true)
   }, [game])
+  // a click leaves no button focused, so Space and Enter go on being the keys that fly (a keyboard user who tabs to a button still presses it)
+  const unfocus = (e: React.MouseEvent) => {
+    if (e.detail > 0) (e.target as HTMLElement).closest('button')?.blur()
+  }
   return (
-    <div className="hud">
+    <div className="hud" onClick={unfocus}>
       <div className="top">
         <Readout game={game} />
         <Nav game={game} />
+        <div className="guide">
+          <GoalLine game={game} />
+          <HintCard game={game} />
+        </div>
       </div>
       <div className="mid">
         <Cards game={game} />
@@ -145,11 +155,13 @@ export function Hud({ game }: Props) {
         <Toast game={game} />
         {!game.touch && (
           <div className="keyhelp">
-            <b>WASD</b> fly · <b>R F</b> up, down · <b>Q</b> – · <b>E</b> + · <b>T</b> tun · <b>Space</b> release · tap a thing to fly to it · drag to turn
+            <b>WASD</b> or <b>arrows</b> fly · <b>Space</b> up · <b>Shift</b> down · drag to look · <b>Q</b> – · <b>E</b> + · <b>T</b> tun · <b>R</b> let go · click a thing to fly to it
           </div>
         )}
         <Controls game={game} />
       </div>
+      <Pointer game={game} />
+      {game.touch && <Pad game={game} />}
     </div>
   )
 }

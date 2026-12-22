@@ -3,6 +3,7 @@ import { useStore } from '../../../lib/store'
 import type { Matter2Game } from '../game'
 import type { OrbitalId, Vec3 } from '../sim/atom'
 import { ORBITAL_LABEL } from '../sim/elements'
+import { Electrons } from './Electrons'
 
 /** where each orbital's label hangs: on its sphere or at the end of its lobe */
 const ANCHORS: Record<OrbitalId | 'nucleus', Vec3> = {
@@ -36,13 +37,12 @@ export function Labels({ game }: { game: Matter2Game }) {
       }
     })
   }, [game])
-  const dots = (n: number) => '●'.repeat(n) + '○'.repeat(2 - n)
   return (
     <div className="labels" aria-hidden="true">
       <div className="lbl nuc" ref={(e) => void (els.current.nucleus = e)}>nucleus</div>
       {(['s1', 's2', 'px', 'py', 'pz'] as OrbitalId[]).map((id) => (
         <div key={id} className={'lbl orb' + (h.orbitals[id] >= 2 ? ' full' : h.orbitals[id] ? ' some' : '')} ref={(e) => void (els.current[id] = e)}>
-          {ORBITAL_LABEL[id]} <span>{dots(h.orbitals[id])}</span>
+          {ORBITAL_LABEL[id]} <Electrons n={h.orbitals[id]} />
         </div>
       ))}
       <div className="lbl exit" ref={(e) => void (els.current.exit = e)}>exit</div>

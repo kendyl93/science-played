@@ -30,7 +30,7 @@ async function until(done: () => boolean, ms: number, what: string): Promise<num
 }
 
 /**
- * Plays Into the atom from the first frame to the win card, through the same doors a person uses: the zoom (held), the
+ * Plays Into the atom from the first frame to the win card, through the same doors a person uses: the dive (watched, not held), the
  * forge by the bot (the charge flip, the tun, tap to fly), every element's card or chip, the neon card, the exit, and the
  * win. It runs in real time (the cards, the glow and the exit have their own clocks); `pause` is called at each stage.
  * `window.__m2.playThrough()` with `?debug`. It stops at the win card; "Back to map" is the player's (or the script's) next click.
@@ -39,26 +39,20 @@ export async function playThrough(g: Matter2Game, pause: Pause = async () => {})
   const intro = g.drive.intro
   const report: Report = { intro: { mode: intro.mode, stops: [], secs: 0 }, moments: [], cards: [], chips: [], exitOpenSecs: 0, finishSecs: 0, result: null, reward: null }
 
-  // the zoom: hold it to each stop (the full intro), or let the 3 s version run
+  // the dive: one continuous move. Watch it run (the full intro), pausing where each beat is on screen; or let the 3 s version run
   const t0 = performance.now()
   if (intro.mode === 'full') {
-    for (let stop = 0; stop <= 2; stop++) {
-      if (stop > 0) {
-        intro.press(true)
-        await until(() => intro.cardStop === stop, 15000, 'stop ' + stop)
-        intro.press(false)
-      } else await until(() => intro.cardStop === 0, 5000, 'stop 0')
-      report.intro.stops.push(stop)
-      await sleep(1000)
-      await pause(['intro-drop', 'intro-h2o', 'intro-hydrogen'][stop])
+    const beats: [number, string][] = [[1.6, 'intro-drop'], [4.8, 'intro-skin'], [8.6, 'intro-water'], [12.4, 'intro-hydrogen'], [14.6, 'intro-burst'], [18, 'fall-a'], [21.5, 'fall-b']]
+    for (const [at, name] of beats) {
+      await until(() => intro.done || (intro.phase === 'zoom' ? intro.t : 13.6 + intro.u * 9.5) >= at, 30000, 'the dive to reach ' + name)
+      if (intro.done) break
+      // the cards that were on screen: 0 the drop, 1 the molecule, 2 the atom
+      const c = intro.card ? intro.card.index : null
+      if (c !== null && report.intro.stops[report.intro.stops.length - 1] !== c) report.intro.stops.push(c)
+      await pause(name)
     }
-    intro.press(true)
-    await until(() => intro.phase === 'fall', 10000, 'the fall')
-    intro.press(false)
-    await until(() => intro.u > 0.7, 12000, 'the fall to run')
-    await pause('fall')
   } else await pause('intro-short')
-  await until(() => intro.done, 20000, 'the intro to end')
+  await until(() => intro.done, 30000, 'the intro to end')
   report.intro.secs = Math.round((performance.now() - t0) / 100) / 10
   await sleep(500)
   await pause('hydrogen')
